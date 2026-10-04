@@ -1,0 +1,728 @@
+{
+  "decisions": [
+    {
+      "approved": true,
+      "decision_id": "17e6b7e1-3231-564a-ad0c-b503d5ecc217",
+      "estimated_notional": "500",
+      "evaluated_at": "2026-10-01T13:30:00Z",
+      "intent_digest": "5e35a022fb81e76d718f53da42a8930cf9109ad157e98549dd6ffe8641f2b070",
+      "intent_id": "intent-eabe51ddb79273b3034c",
+      "mode": "replay",
+      "policy_digest": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+      "portfolio_digest": "898ae331f6f3cdbfaa14c231a497787fd3eab26d3231797df9514bffeb189232",
+      "projected_cash": "8494.00",
+      "reasons": [],
+      "reservation_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "schema_version": 1,
+      "valid_until": "2026-10-01T13:31:00Z"
+    },
+    {
+      "approved": true,
+      "decision_id": "e4f31bd4-7b77-5c0a-bdde-be63bafe3740",
+      "estimated_notional": "200.00",
+      "evaluated_at": "2026-10-01T13:30:00Z",
+      "intent_digest": "c4eb4ab9fe59957bfffce4f1843e9af290eca4d772dd4d8c35a62962f4c9f35b",
+      "intent_id": "intent-5eb1b4756d775cb6c153",
+      "mode": "replay",
+      "policy_digest": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+      "portfolio_digest": "898ae331f6f3cdbfaa14c231a497787fd3eab26d3231797df9514bffeb189232",
+      "projected_cash": "8291.0000",
+      "reasons": [],
+      "reservation_digest": "401b929bd0a302fae4dfab782afcdcf7708c0d5451480100a206a4ac10877cbd",
+      "schema_version": 1,
+      "valid_until": "2026-10-01T13:31:00Z"
+    },
+    {
+      "approved": true,
+      "decision_id": "dca08e81-e45f-54b5-a547-9c6009a516b3",
+      "estimated_notional": "200",
+      "evaluated_at": "2026-10-01T13:30:00Z",
+      "intent_digest": "8a2cb8316afc5531f42e62f7b33753db1ca312eb77f6543ef368a7e30d79de52",
+      "intent_id": "intent-415ebc1b9ac31353f6cc",
+      "mode": "replay",
+      "policy_digest": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+      "portfolio_digest": "898ae331f6f3cdbfaa14c231a497787fd3eab26d3231797df9514bffeb189232",
+      "projected_cash": "8488.0000",
+      "reasons": [],
+      "reservation_digest": "b66be18f312c32e1858c97b9c86a8f96feb71f60ceaefbb16ade606b20147f11",
+      "schema_version": 1,
+      "valid_until": "2026-10-01T13:31:00Z"
+    },
+    {
+      "approved": true,
+      "decision_id": "6ed28c1b-1634-53df-bf48-d406310f00e6",
+      "estimated_notional": "505.00",
+      "evaluated_at": "2026-10-01T14:45:00Z",
+      "intent_digest": "5c7e24b6d0f5dbaa11323e53b79bd368a7dacaf74b96d33ed30f5b6b3cc7a911",
+      "intent_id": "intent-eabe51ddb79273b3034c",
+      "mode": "replay",
+      "policy_digest": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+      "portfolio_digest": "b2fb2c08ac255258db312fb6fdb1d15740bf797e177cb16a10ccc994bc7d63a7",
+      "projected_cash": "8291.0000",
+      "reasons": [],
+      "reservation_digest": "481023709d7e0e9bf4463cfba8fd65c1e607756631cb50988c071ab7602932dd",
+      "schema_version": 1,
+      "valid_until": "2026-10-01T14:46:00Z"
+    },
+    {
+      "approved": true,
+      "decision_id": "aecf9513-3079-5afb-bf71-9187daee44db",
+      "estimated_notional": "202.0000",
+      "evaluated_at": "2026-10-01T14:45:00Z",
+      "intent_digest": "fbd42d12f45bdb444c81e2d43d89c95ce6623d742f524fcaa420d588b03cd7a4",
+      "intent_id": "intent-5eb1b4756d775cb6c153",
+      "mode": "replay",
+      "policy_digest": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+      "portfolio_digest": "8a52b6a5a30d8baecf93b6d7b9b95e24e1937cb217d49ce3664bab6f9385cf69",
+      "projected_cash": "8291.0000",
+      "reasons": [],
+      "reservation_digest": "b496b869fa901e0910913b594a3beb1f2d40efc86e1f7ce2806f7d43aefe9031",
+      "schema_version": 1,
+      "valid_until": "2026-10-01T14:46:00Z"
+    },
+    {
+      "approved": true,
+      "decision_id": "e692681b-ae5d-50c7-b5b9-db6ddf1ae57f",
+      "estimated_notional": "198.00",
+      "evaluated_at": "2026-10-01T14:45:00Z",
+      "intent_digest": "e51e7c5d0ab1158bdf739265995ca87c962b1bb4aed50cfee64a7eeae2024721",
+      "intent_id": "intent-415ebc1b9ac31353f6cc",
+      "mode": "replay",
+      "policy_digest": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+      "portfolio_digest": "2023f9c2a6f50f0a4effd0ac8400e67e601dcba43a8000278fa0ca0cffd39c8a",
+      "projected_cash": "8488.0000",
+      "reasons": [],
+      "reservation_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "schema_version": 1,
+      "valid_until": "2026-10-01T14:46:00Z"
+    }
+  ],
+  "demo": true,
+  "evidence": [
+    {
+      "available_at": "2026-09-30T13:31:00Z",
+      "claim": "Synthetic financial fixture: revenue growth 15%, free cash flow margin 20%, debt multiple 1.",
+      "evidence_id": "fixture-financials",
+      "ingested_at": "2026-09-30T13:32:00Z",
+      "label": "fact",
+      "payload": "{\"debt_multiple\":\"1\",\"fcf_margin\":\"0.20\",\"instrument\":\"SYNTH\",\"revenue_growth\":\"0.15\",\"synthetic\":true}",
+      "published_at": "2026-09-30T13:30:00Z",
+      "schema_version": 1,
+      "source_hash": "592de58dd60424dd8ecd58bc4aed0450a441b36c35b87115e1b14c4eb7f06f3e",
+      "source_url": "/api/v1/replay/evidence/fixture-financials",
+      "synthetic": true
+    },
+    {
+      "available_at": "2026-09-30T13:31:00Z",
+      "claim": "Synthetic valuation estimate is 150 USD; this is a model estimate, not a reported fact.",
+      "evidence_id": "fixture-valuation",
+      "ingested_at": "2026-09-30T13:32:00Z",
+      "label": "estimate",
+      "payload": "{\"currency\":\"USD\",\"fair_value\":\"150\",\"instrument\":\"SYNTH\",\"method\":\"declared fixture estimate, not a valuation model\",\"synthetic\":true}",
+      "published_at": "2026-09-30T13:30:00Z",
+      "schema_version": 1,
+      "source_hash": "b957738dd9846f03acd53c4d1fa49e5818df32a68725d60342d6c46034795ccc",
+      "source_url": "/api/v1/replay/evidence/fixture-valuation",
+      "synthetic": true
+    },
+    {
+      "available_at": "2026-10-01T13:30:00Z",
+      "claim": "Synthetic delayed SIP equity sample 100 USD; spot crypto known samples 19000 and 20000 USD.",
+      "evidence_id": "fixture-market",
+      "ingested_at": "2026-10-01T13:30:00Z",
+      "label": "fact",
+      "payload": "{\"crypto_latest\":\"20000\",\"crypto_previous\":\"19000\",\"equity_feed\":\"SIP\",\"equity_price\":\"100\",\"market_at\":\"2026-10-01T13:15:00+00:00\",\"synthetic\":true}",
+      "published_at": "2026-10-01T13:15:00Z",
+      "schema_version": 1,
+      "source_hash": "0251e1b105dae0d436f3dbf43b93355aee1a1f39a28694d11e7ab0985211470a",
+      "source_url": "/api/v1/replay/evidence/fixture-market",
+      "synthetic": true
+    }
+  ],
+  "execution_enabled": false,
+  "ideas": [
+    {
+      "abstention_reason": null,
+      "alternatives": [
+        "Hold cash",
+        "Take no action"
+      ],
+      "estimated_cost": "6.00",
+      "evidence": [
+        {
+          "available_at": "2026-09-30T13:31:00Z",
+          "claim": "Synthetic financial fixture: revenue growth 15%, free cash flow margin 20%, debt multiple 1.",
+          "evidence_id": "fixture-financials",
+          "ingested_at": "2026-09-30T13:32:00Z",
+          "label": "fact",
+          "published_at": "2026-09-30T13:30:00Z",
+          "schema_version": 1,
+          "source_hash": "592de58dd60424dd8ecd58bc4aed0450a441b36c35b87115e1b14c4eb7f06f3e",
+          "source_url": "/api/v1/replay/evidence/fixture-financials"
+        },
+        {
+          "available_at": "2026-09-30T13:31:00Z",
+          "claim": "Synthetic valuation estimate is 150 USD; this is a model estimate, not a reported fact.",
+          "evidence_id": "fixture-valuation",
+          "ingested_at": "2026-09-30T13:32:00Z",
+          "label": "estimate",
+          "published_at": "2026-09-30T13:30:00Z",
+          "schema_version": 1,
+          "source_hash": "b957738dd9846f03acd53c4d1fa49e5818df32a68725d60342d6c46034795ccc",
+          "source_url": "/api/v1/replay/evidence/fixture-valuation"
+        },
+        {
+          "available_at": "2026-10-01T13:30:00Z",
+          "claim": "Synthetic delayed SIP equity sample 100 USD; spot crypto known samples 19000 and 20000 USD.",
+          "evidence_id": "fixture-market",
+          "ingested_at": "2026-10-01T13:30:00Z",
+          "label": "fact",
+          "published_at": "2026-10-01T13:15:00Z",
+          "schema_version": 1,
+          "source_hash": "0251e1b105dae0d436f3dbf43b93355aee1a1f39a28694d11e7ab0985211470a",
+          "source_url": "/api/v1/replay/evidence/fixture-market"
+        }
+      ],
+      "idea_id": "idea-eabe51ddb79273b3034c",
+      "intent": {
+        "created_at": "2026-10-01T13:30:00Z",
+        "daily_volume": "1000000",
+        "estimated_cost": "6.00",
+        "evidence_ids": [
+          "fixture-financials",
+          "fixture-valuation",
+          "fixture-market"
+        ],
+        "expected_valuation_loss": "0",
+        "expires_at": "2026-10-01T15:30:00Z",
+        "feed": "SIP",
+        "holding_period_hours": 8760,
+        "instrument": {
+          "active": true,
+          "asset_class": "equity",
+          "instrument_id": "SYNTH",
+          "leveraged": false,
+          "liquid": true,
+          "schema_version": 1,
+          "sector": "synthetic-industrials",
+          "symbol": "SYNTH"
+        },
+        "intent_id": "intent-eabe51ddb79273b3034c",
+        "market_data_at": "2026-10-01T13:15:00Z",
+        "market_data_available_at": "2026-10-01T13:30:00Z",
+        "mode": "replay",
+        "quantity": "5",
+        "reference_price": "100",
+        "schema_version": 1,
+        "side": "buy",
+        "signal_at": "2026-10-01T13:30:00Z",
+        "sleeve": "fundamental",
+        "spread_bps": "20.000",
+        "strategy_id": "fixture-fundamental",
+        "strategy_version": 1,
+        "thesis_version": 1
+      },
+      "invalidation": "Invalidate when revenue growth or cash-flow margin falls below the declared fixture threshold.",
+      "opposing_case": "The growth and valuation estimate may not survive weaker demand or dilution.",
+      "residual_risk": "A valuation estimate and historical financial quality do not prevent permanent loss.",
+      "schema_version": 1,
+      "sleeve": "fundamental",
+      "thesis": "Synthetic financial quality and price below the fixture fair-value estimate support a long-term candidate."
+    },
+    {
+      "abstention_reason": null,
+      "alternatives": [
+        "Hold cash",
+        "Take no action"
+      ],
+      "estimated_cost": "3.0000",
+      "evidence": [
+        {
+          "available_at": "2026-09-30T13:31:00Z",
+          "claim": "Synthetic financial fixture: revenue growth 15%, free cash flow margin 20%, debt multiple 1.",
+          "evidence_id": "fixture-financials",
+          "ingested_at": "2026-09-30T13:32:00Z",
+          "label": "fact",
+          "published_at": "2026-09-30T13:30:00Z",
+          "schema_version": 1,
+          "source_hash": "592de58dd60424dd8ecd58bc4aed0450a441b36c35b87115e1b14c4eb7f06f3e",
+          "source_url": "/api/v1/replay/evidence/fixture-financials"
+        },
+        {
+          "available_at": "2026-09-30T13:31:00Z",
+          "claim": "Synthetic valuation estimate is 150 USD; this is a model estimate, not a reported fact.",
+          "evidence_id": "fixture-valuation",
+          "ingested_at": "2026-09-30T13:32:00Z",
+          "label": "estimate",
+          "published_at": "2026-09-30T13:30:00Z",
+          "schema_version": 1,
+          "source_hash": "b957738dd9846f03acd53c4d1fa49e5818df32a68725d60342d6c46034795ccc",
+          "source_url": "/api/v1/replay/evidence/fixture-valuation"
+        },
+        {
+          "available_at": "2026-10-01T13:30:00Z",
+          "claim": "Synthetic delayed SIP equity sample 100 USD; spot crypto known samples 19000 and 20000 USD.",
+          "evidence_id": "fixture-market",
+          "ingested_at": "2026-10-01T13:30:00Z",
+          "label": "fact",
+          "published_at": "2026-10-01T13:15:00Z",
+          "schema_version": 1,
+          "source_hash": "0251e1b105dae0d436f3dbf43b93355aee1a1f39a28694d11e7ab0985211470a",
+          "source_url": "/api/v1/replay/evidence/fixture-market"
+        }
+      ],
+      "idea_id": "idea-5eb1b4756d775cb6c153",
+      "intent": {
+        "created_at": "2026-10-01T13:30:00Z",
+        "daily_volume": "1000000",
+        "estimated_cost": "3.0000",
+        "evidence_ids": [
+          "fixture-financials",
+          "fixture-valuation",
+          "fixture-market"
+        ],
+        "expected_valuation_loss": "0",
+        "expires_at": "2026-10-01T15:30:00Z",
+        "feed": "synthetic_spot",
+        "holding_period_hours": 48,
+        "instrument": {
+          "active": true,
+          "asset_class": "crypto",
+          "instrument_id": "BTC/USD",
+          "leveraged": false,
+          "liquid": true,
+          "schema_version": 1,
+          "sector": "crypto",
+          "symbol": "BTC/USD"
+        },
+        "intent_id": "intent-5eb1b4756d775cb6c153",
+        "market_data_at": "2026-10-01T13:15:00Z",
+        "market_data_available_at": "2026-10-01T13:30:00Z",
+        "mode": "replay",
+        "quantity": "0.01",
+        "reference_price": "20000",
+        "schema_version": 1,
+        "side": "buy",
+        "signal_at": "2026-10-01T13:30:00Z",
+        "sleeve": "tactical",
+        "spread_bps": "20.000",
+        "strategy_id": "fixture-tactical",
+        "strategy_version": 1,
+        "thesis_version": 1
+      },
+      "invalidation": "Invalidate when the latest known sample loses the prior sample level.",
+      "opposing_case": "Momentum can reverse before the delayed signal can be acted on.",
+      "residual_risk": "Delayed signals and conservative costs may erase the entire short-term opportunity.",
+      "schema_version": 1,
+      "sleeve": "tactical",
+      "thesis": "Two known samples show momentum above the fixture threshold for an hours-to-days candidate."
+    },
+    {
+      "abstention_reason": null,
+      "alternatives": [
+        "Hold cash",
+        "Take no action"
+      ],
+      "estimated_cost": "3.00",
+      "evidence": [
+        {
+          "available_at": "2026-09-30T13:31:00Z",
+          "claim": "Synthetic financial fixture: revenue growth 15%, free cash flow margin 20%, debt multiple 1.",
+          "evidence_id": "fixture-financials",
+          "ingested_at": "2026-09-30T13:32:00Z",
+          "label": "fact",
+          "published_at": "2026-09-30T13:30:00Z",
+          "schema_version": 1,
+          "source_hash": "592de58dd60424dd8ecd58bc4aed0450a441b36c35b87115e1b14c4eb7f06f3e",
+          "source_url": "/api/v1/replay/evidence/fixture-financials"
+        },
+        {
+          "available_at": "2026-09-30T13:31:00Z",
+          "claim": "Synthetic valuation estimate is 150 USD; this is a model estimate, not a reported fact.",
+          "evidence_id": "fixture-valuation",
+          "ingested_at": "2026-09-30T13:32:00Z",
+          "label": "estimate",
+          "published_at": "2026-09-30T13:30:00Z",
+          "schema_version": 1,
+          "source_hash": "b957738dd9846f03acd53c4d1fa49e5818df32a68725d60342d6c46034795ccc",
+          "source_url": "/api/v1/replay/evidence/fixture-valuation"
+        },
+        {
+          "available_at": "2026-10-01T13:30:00Z",
+          "claim": "Synthetic delayed SIP equity sample 100 USD; spot crypto known samples 19000 and 20000 USD.",
+          "evidence_id": "fixture-market",
+          "ingested_at": "2026-10-01T13:30:00Z",
+          "label": "fact",
+          "published_at": "2026-10-01T13:15:00Z",
+          "schema_version": 1,
+          "source_hash": "0251e1b105dae0d436f3dbf43b93355aee1a1f39a28694d11e7ab0985211470a",
+          "source_url": "/api/v1/replay/evidence/fixture-market"
+        }
+      ],
+      "idea_id": "idea-415ebc1b9ac31353f6cc",
+      "intent": {
+        "created_at": "2026-10-01T13:30:00Z",
+        "daily_volume": "1000000",
+        "estimated_cost": "3.00",
+        "evidence_ids": [
+          "fixture-financials",
+          "fixture-valuation",
+          "fixture-market"
+        ],
+        "expected_valuation_loss": "0",
+        "expires_at": "2026-10-01T15:30:00Z",
+        "feed": "SIP",
+        "holding_period_hours": 168,
+        "instrument": {
+          "active": true,
+          "asset_class": "equity",
+          "instrument_id": "SYNTH",
+          "leveraged": false,
+          "liquid": true,
+          "schema_version": 1,
+          "sector": "synthetic-industrials",
+          "symbol": "SYNTH"
+        },
+        "intent_id": "intent-415ebc1b9ac31353f6cc",
+        "market_data_at": "2026-10-01T13:15:00Z",
+        "market_data_available_at": "2026-10-01T13:30:00Z",
+        "mode": "replay",
+        "quantity": "2",
+        "reference_price": "100",
+        "schema_version": 1,
+        "side": "sell",
+        "signal_at": "2026-10-01T13:30:00Z",
+        "sleeve": "protection",
+        "spread_bps": "20.000",
+        "strategy_id": "fixture-protection",
+        "strategy_version": 1,
+        "thesis_version": 1
+      },
+      "invalidation": "Reassess after stock concentration falls below the fixture trigger.",
+      "opposing_case": "Cash protection reduces participation if the concentrated holding rises.",
+      "residual_risk": "Cash reduces this holding exposure; it does not guarantee a portfolio loss limit.",
+      "schema_version": 1,
+      "sleeve": "protection",
+      "thesis": "Reduce synthetic stock concentration by selling into cash in the shared portfolio."
+    }
+  ],
+  "journal": [
+    {
+      "at": "2026-10-01T13:30:00+00:00",
+      "decision_id": "17e6b7e1-3231-564a-ad0c-b503d5ecc217",
+      "event_id": "event-0001",
+      "event_schema": "simulation-event",
+      "intent_id": "intent-eabe51ddb79273b3034c",
+      "kind": "risk_approved",
+      "reasons": [],
+      "schema_version": 1,
+      "side": "buy",
+      "sleeve": "fundamental",
+      "symbol": "SYNTH"
+    },
+    {
+      "at": "2026-10-01T13:30:00+00:00",
+      "decision_id": "e4f31bd4-7b77-5c0a-bdde-be63bafe3740",
+      "event_id": "event-0002",
+      "event_schema": "simulation-event",
+      "intent_id": "intent-5eb1b4756d775cb6c153",
+      "kind": "risk_approved",
+      "reasons": [],
+      "schema_version": 1,
+      "side": "buy",
+      "sleeve": "tactical",
+      "symbol": "BTC/USD"
+    },
+    {
+      "at": "2026-10-01T13:30:00+00:00",
+      "decision_id": "dca08e81-e45f-54b5-a547-9c6009a516b3",
+      "event_id": "event-0003",
+      "event_schema": "simulation-event",
+      "intent_id": "intent-415ebc1b9ac31353f6cc",
+      "kind": "risk_approved",
+      "reasons": [],
+      "schema_version": 1,
+      "side": "sell",
+      "sleeve": "protection",
+      "symbol": "SYNTH"
+    },
+    {
+      "at": "2026-10-01T14:45:00+00:00",
+      "created_at": "2026-10-01T13:30:00+00:00",
+      "decision_id": "6ed28c1b-1634-53df-bf48-d406310f00e6",
+      "event_id": "event-0004",
+      "event_schema": "simulation-event",
+      "execution_risk_approved": true,
+      "fee": "1",
+      "fill": {
+        "fee": "1",
+        "fill_id": "fill-4",
+        "filled_at": "2026-10-01T14:45:00Z",
+        "instrument_id": "SYNTH",
+        "intent_id": "intent-eabe51ddb79273b3034c",
+        "price": "101.00",
+        "quantity": "5",
+        "schema_version": 1,
+        "side": "buy",
+        "slippage": "5.00"
+      },
+      "intent_id": "intent-eabe51ddb79273b3034c",
+      "kind": "filled",
+      "market_at": "2026-10-01T14:30:00+00:00",
+      "price": "101.00",
+      "quantity": "5",
+      "schema_version": 1,
+      "side": "buy",
+      "sleeve": "fundamental",
+      "slippage_cost": "5.00",
+      "symbol": "SYNTH"
+    },
+    {
+      "at": "2026-10-01T14:45:00+00:00",
+      "created_at": "2026-10-01T13:30:00+00:00",
+      "decision_id": "aecf9513-3079-5afb-bf71-9187daee44db",
+      "event_id": "event-0005",
+      "event_schema": "simulation-event",
+      "execution_risk_approved": true,
+      "fee": "1",
+      "fill": {
+        "fee": "1",
+        "fill_id": "fill-5",
+        "filled_at": "2026-10-01T14:45:00Z",
+        "instrument_id": "BTC/USD",
+        "intent_id": "intent-5eb1b4756d775cb6c153",
+        "price": "20200.00",
+        "quantity": "0.01",
+        "schema_version": 1,
+        "side": "buy",
+        "slippage": "2.0000"
+      },
+      "intent_id": "intent-5eb1b4756d775cb6c153",
+      "kind": "filled",
+      "market_at": "2026-10-01T14:30:00+00:00",
+      "price": "20200.00",
+      "quantity": "0.01",
+      "schema_version": 1,
+      "side": "buy",
+      "sleeve": "tactical",
+      "slippage_cost": "2.0000",
+      "symbol": "BTC/USD"
+    },
+    {
+      "at": "2026-10-01T14:45:00+00:00",
+      "created_at": "2026-10-01T13:30:00+00:00",
+      "decision_id": "e692681b-ae5d-50c7-b5b9-db6ddf1ae57f",
+      "event_id": "event-0006",
+      "event_schema": "simulation-event",
+      "execution_risk_approved": true,
+      "fee": "1",
+      "fill": {
+        "fee": "1",
+        "fill_id": "fill-6",
+        "filled_at": "2026-10-01T14:45:00Z",
+        "instrument_id": "SYNTH",
+        "intent_id": "intent-415ebc1b9ac31353f6cc",
+        "price": "99.00",
+        "quantity": "2",
+        "schema_version": 1,
+        "side": "sell",
+        "slippage": "2.00"
+      },
+      "intent_id": "intent-415ebc1b9ac31353f6cc",
+      "kind": "filled",
+      "market_at": "2026-10-01T14:30:00+00:00",
+      "price": "99.00",
+      "quantity": "2",
+      "schema_version": 1,
+      "side": "sell",
+      "sleeve": "protection",
+      "slippage_cost": "2.00",
+      "symbol": "SYNTH"
+    }
+  ],
+  "metadata": {
+    "benchmark": {
+      "definition": "Uninvested cash at the same starting equity; zero interest in fixture",
+      "final_equity": "10000"
+    },
+    "cost_assumptions": {
+      "fee": "1",
+      "max_participation_fraction": "0.10",
+      "max_spread_bps": "50",
+      "slippage_fraction": "0.01"
+    },
+    "currency": "USD",
+    "data_hash": "8114e8f0f5d60a1493fb3b3a1771b29cf355340794c9f2f862688ddfc22a11d1",
+    "evidence_level": "synthetic replay fixture",
+    "feeds": [
+      "SIP",
+      "synthetic_spot"
+    ],
+    "fees": "3",
+    "initial_equity": "10000",
+    "journal_schema": "simulation-event-v1; replay outcomes, separate from broker OrderEvent",
+    "limitations": [
+      "Synthetic samples only; no statistical investment edge established.",
+      "No order book, latency, market impact or broker observations.",
+      "Dividends assume supplied record-date held quantity is eligible.",
+      "Corporate action lineage is synthetic event content, not a primary-provider payload.",
+      "Delisting and splits with pending orders fail closed.",
+      "Cash benchmark only; scored multi-asset benchmarks deferred until real historical catalog."
+    ],
+    "net_return": "0.0138",
+    "policy_hash": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+    "run_end": "2026-10-01T15:45:00+00:00",
+    "run_start": "2026-10-01T13:30:00+00:00",
+    "sample_size": 3,
+    "sample_times": [
+      "2026-10-01T12:15:00+00:00",
+      "2026-10-01T13:15:00+00:00",
+      "2026-10-01T14:30:00+00:00",
+      "2026-10-01T15:30:00+00:00"
+    ],
+    "schema_version": 1,
+    "slippage_cost": "9.0000",
+    "strategy_hash": "4d8ecffe67f9ec7cc87bd90bfbaac4a4d2fc54a7df2d57061d1f9dd6026edf9c",
+    "strategy_versions": {
+      "fundamental": {
+        "max_debt_multiple": "2",
+        "max_fair_value_fraction": "0.80",
+        "min_fcf_margin": "0.10",
+        "min_growth": "0.10",
+        "quantity": "5",
+        "version": 1
+      },
+      "protection": {
+        "concentration_trigger": "0.08",
+        "reduce_quantity": "2",
+        "version": 1
+      },
+      "tactical": {
+        "horizon_hours": 48,
+        "min_momentum": "0.02",
+        "quantity": "0.01",
+        "version": 1
+      }
+    }
+  },
+  "policy": {
+    "allowed_instrument_ids": [
+      "SYNTH",
+      "BTC/USD"
+    ],
+    "approval_ttl_seconds": 60,
+    "fixture": true,
+    "market_close_utc_minute": 1260,
+    "market_open_utc_minute": 780,
+    "market_weekdays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "max_asset_fraction": "0.70",
+    "max_daily_loss_fraction": "0.10",
+    "max_data_age_seconds": 7200,
+    "max_drawdown_fraction": "0.20",
+    "max_order_notional": "2000",
+    "max_orders_per_day": 8,
+    "max_portfolio_age_seconds": 300,
+    "max_position_fraction": "0.50",
+    "max_sector_fraction": "0.70",
+    "max_spread_bps": "50",
+    "max_total_exposure_fraction": "0.90",
+    "min_cash_fraction": "0.20",
+    "min_daily_volume": "100000",
+    "mode": "replay",
+    "policy_id": "synthetic-policy-v1",
+    "schema_version": 1,
+    "version": 1
+  },
+  "policy_label": "Synthetic fixture limits",
+  "portfolio": {
+    "as_of": "2026-10-01T15:45:00Z",
+    "cash": "8488.0000",
+    "day_start_equity": "10000",
+    "equity": "10138.0000",
+    "order_times": [
+      "2026-10-01T14:45:00Z",
+      "2026-10-01T14:45:00Z",
+      "2026-10-01T14:45:00Z"
+    ],
+    "paused": false,
+    "peak_equity": "10138.0000",
+    "positions": [
+      {
+        "cost_basis": "20300.00",
+        "instrument": {
+          "active": true,
+          "asset_class": "crypto",
+          "instrument_id": "BTC/USD",
+          "leveraged": false,
+          "liquid": true,
+          "schema_version": 1,
+          "sector": "crypto",
+          "symbol": "BTC/USD"
+        },
+        "market_price": "22000",
+        "quantity": "0.01",
+        "schema_version": 1
+      },
+      {
+        "cost_basis": "100.40",
+        "instrument": {
+          "active": true,
+          "asset_class": "equity",
+          "instrument_id": "SYNTH",
+          "leveraged": false,
+          "liquid": true,
+          "schema_version": 1,
+          "sector": "synthetic-industrials",
+          "symbol": "SYNTH"
+        },
+        "market_price": "110",
+        "quantity": "13",
+        "schema_version": 1
+      }
+    ],
+    "reconciled": true,
+    "schema_version": 1,
+    "snapshot_id": "snapshot-2026-10-01T15:45:00+00:00-6"
+  },
+  "timeline": [
+    {
+      "at": "2026-10-01T13:30:00+00:00",
+      "cash": "9000",
+      "drawdown": "0",
+      "equity": "10000",
+      "exposure": "0.1",
+      "gross_exposure": "1000",
+      "pending_count": 3,
+      "realized_pnl": "0",
+      "unrealized_pnl": "0"
+    },
+    {
+      "at": "2026-10-01T14:45:00+00:00",
+      "cash": "8488.0000",
+      "drawdown": "0.0012",
+      "equity": "9988.0000",
+      "exposure": "0.1501802162595114136964357229",
+      "gross_exposure": "1500.00",
+      "pending_count": 0,
+      "realized_pnl": "-3.80",
+      "unrealized_pnl": "-8.2000"
+    },
+    {
+      "at": "2026-10-01T15:45:00+00:00",
+      "cash": "8488.0000",
+      "drawdown": "0",
+      "equity": "10138.0000",
+      "exposure": "0.1627539948707831919510751628",
+      "gross_exposure": "1650.00",
+      "pending_count": 0,
+      "realized_pnl": "-3.80",
+      "unrealized_pnl": "141.8000"
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "watch_only": true,
+  "captured_at": "2026-10-04",
+  "companies": [
+    {
+      "id": "watch-001",
+      "name": "Yasa motors",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-002",
+      "name": "Astron motors",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-003",
+      "name": "Halocell energy",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-004",
+      "name": "Commonwealth fusion systems",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-005",
+      "name": "Valar atomics",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-006",
+      "name": "Quantumscape",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-007",
+      "name": "Redwood materials",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-008",
+      "name": "Openarm",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-009",
+      "name": "Holcim materials",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-010",
+      "name": "Twelve (opus twelve)",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-011",
+      "name": "Form energy",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-012",
+      "name": "Helion",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-013",
+      "name": "Turntide technologies",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-014",
+      "name": "Open bionics",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-015",
+      "name": "Pacific fusion",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    },
+    {
+      "id": "watch-016",
+      "name": "Leap71",
+      "status": "watching",
+      "identity_status": "unverified",
+      "instrument_id": null,
+      "research_notes": [],
+      "unresolved_questions": [
+        "Confirm the legal entity and official website.",
+        "Establish ownership, listing status, and investment access.",
+        "Gather primary evidence before assessing an investment thesis."
+      ]
+    }
+  ]
+}

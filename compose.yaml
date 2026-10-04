@@ -1,0 +1,33 @@
+services:
+  db:
+    image: pgvector/pgvector:0.8.6-pg16-bookworm
+    environment:
+      POSTGRES_USER: trdr
+      POSTGRES_PASSWORD: ${TRDR_LOCAL_DB_PASSWORD:-trdr_local_only}
+      POSTGRES_DB: trdr
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - trdr_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  test-db:
+    image: pgvector/pgvector:0.8.6-pg16-bookworm
+    environment:
+      POSTGRES_USER: trdr
+      POSTGRES_PASSWORD: ${TRDR_LOCAL_DB_PASSWORD:-trdr_local_only}
+      POSTGRES_DB: trdr_test
+    ports:
+      - "127.0.0.1:55433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  trdr_pgdata:

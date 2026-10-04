@@ -1,0 +1,1000 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "available_at": {
+          "format": "date-time",
+          "title": "Available At",
+          "type": "string"
+        },
+        "claim": {
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "evidence_id": {
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "ingested_at": {
+          "format": "date-time",
+          "title": "Ingested At",
+          "type": "string"
+        },
+        "label": {
+          "enum": [
+            "fact",
+            "estimate",
+            "hypothesis"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "title": "Published At",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source_hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Source Hash",
+          "type": "string"
+        },
+        "source_url": {
+          "pattern": "^(?:https?://[^\\s]+|/api/v1/replay/evidence/[A-Za-z0-9_-]+)$",
+          "title": "Source Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_url",
+        "source_hash",
+        "label",
+        "claim",
+        "published_at",
+        "available_at",
+        "ingested_at"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Fill": {
+      "additionalProperties": false,
+      "properties": {
+        "fee": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Fee",
+          "type": "string"
+        },
+        "fill_id": {
+          "minLength": 1,
+          "title": "Fill Id",
+          "type": "string"
+        },
+        "filled_at": {
+          "format": "date-time",
+          "title": "Filled At",
+          "type": "string"
+        },
+        "instrument_id": {
+          "minLength": 1,
+          "title": "Instrument Id",
+          "type": "string"
+        },
+        "intent_id": {
+          "minLength": 1,
+          "title": "Intent Id",
+          "type": "string"
+        },
+        "price": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Price",
+          "type": "string"
+        },
+        "quantity": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Quantity",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "buy",
+            "sell"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "slippage": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Slippage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fill_id",
+        "intent_id",
+        "instrument_id",
+        "side",
+        "quantity",
+        "price",
+        "fee",
+        "slippage",
+        "filled_at"
+      ],
+      "title": "Fill",
+      "type": "object"
+    },
+    "IdeaCard": {
+      "additionalProperties": false,
+      "properties": {
+        "abstention_reason": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Abstention Reason"
+        },
+        "alternatives": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Alternatives",
+          "type": "array"
+        },
+        "estimated_cost": {
+          "default": "0",
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Estimated Cost",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "idea_id": {
+          "minLength": 1,
+          "title": "Idea Id",
+          "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TradeIntent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "invalidation": {
+          "minLength": 1,
+          "title": "Invalidation",
+          "type": "string"
+        },
+        "opposing_case": {
+          "minLength": 1,
+          "title": "Opposing Case",
+          "type": "string"
+        },
+        "residual_risk": {
+          "minLength": 1,
+          "title": "Residual Risk",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sleeve": {
+          "enum": [
+            "fundamental",
+            "tactical",
+            "protection"
+          ],
+          "title": "Sleeve",
+          "type": "string"
+        },
+        "thesis": {
+          "minLength": 1,
+          "title": "Thesis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "idea_id",
+        "sleeve",
+        "thesis",
+        "opposing_case",
+        "invalidation",
+        "alternatives",
+        "evidence",
+        "residual_risk"
+      ],
+      "title": "IdeaCard",
+      "type": "object"
+    },
+    "Instrument": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "default": true,
+          "title": "Active",
+          "type": "boolean"
+        },
+        "asset_class": {
+          "enum": [
+            "equity",
+            "etf",
+            "crypto"
+          ],
+          "title": "Asset Class",
+          "type": "string"
+        },
+        "instrument_id": {
+          "minLength": 1,
+          "title": "Instrument Id",
+          "type": "string"
+        },
+        "leveraged": {
+          "default": false,
+          "title": "Leveraged",
+          "type": "boolean"
+        },
+        "liquid": {
+          "default": true,
+          "title": "Liquid",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "sector": {
+          "default": "unknown",
+          "minLength": 1,
+          "title": "Sector",
+          "type": "string"
+        },
+        "symbol": {
+          "minLength": 1,
+          "title": "Symbol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instrument_id",
+        "symbol",
+        "asset_class"
+      ],
+      "title": "Instrument",
+      "type": "object"
+    },
+    "OrderEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "event_id": {
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_type": {
+          "enum": [
+            "proposed",
+            "approved",
+            "denied",
+            "filled",
+            "expired",
+            "cancelled"
+          ],
+          "title": "Event Type",
+          "type": "string"
+        },
+        "fill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fill"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "intent_id": {
+          "minLength": 1,
+          "title": "Intent Id",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "risk_decision_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Risk Decision Id"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_id",
+        "intent_id",
+        "event_type",
+        "occurred_at",
+        "detail"
+      ],
+      "title": "OrderEvent",
+      "type": "object"
+    },
+    "PortfolioSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        },
+        "cash": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Cash",
+          "type": "string"
+        },
+        "day_start_equity": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Day Start Equity",
+          "type": "string"
+        },
+        "order_times": {
+          "default": [],
+          "items": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": "Order Times",
+          "type": "array"
+        },
+        "paused": {
+          "default": false,
+          "title": "Paused",
+          "type": "boolean"
+        },
+        "peak_equity": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Peak Equity",
+          "type": "string"
+        },
+        "positions": {
+          "items": {
+            "$ref": "#/$defs/Position"
+          },
+          "title": "Positions",
+          "type": "array"
+        },
+        "reconciled": {
+          "default": true,
+          "title": "Reconciled",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "snapshot_id": {
+          "minLength": 1,
+          "title": "Snapshot Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshot_id",
+        "as_of",
+        "cash",
+        "positions",
+        "day_start_equity",
+        "peak_equity"
+      ],
+      "title": "PortfolioSnapshot",
+      "type": "object"
+    },
+    "Position": {
+      "additionalProperties": false,
+      "properties": {
+        "cost_basis": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Cost Basis",
+          "type": "string"
+        },
+        "instrument": {
+          "$ref": "#/$defs/Instrument"
+        },
+        "market_price": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Market Price",
+          "type": "string"
+        },
+        "quantity": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Quantity",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "instrument",
+        "quantity",
+        "market_price",
+        "cost_basis"
+      ],
+      "title": "Position",
+      "type": "object"
+    },
+    "Reconciliation": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        },
+        "discrepancies": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Discrepancies",
+          "type": "array"
+        },
+        "matched": {
+          "title": "Matched",
+          "type": "boolean"
+        },
+        "reconciliation_id": {
+          "minLength": 1,
+          "title": "Reconciliation Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "snapshot_id": {
+          "minLength": 1,
+          "title": "Snapshot Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reconciliation_id",
+        "as_of",
+        "snapshot_id",
+        "matched",
+        "discrepancies"
+      ],
+      "title": "Reconciliation",
+      "type": "object"
+    },
+    "RiskDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "approved": {
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "decision_id": {
+          "minLength": 1,
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "estimated_notional": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Estimated Notional",
+          "type": "string"
+        },
+        "evaluated_at": {
+          "format": "date-time",
+          "title": "Evaluated At",
+          "type": "string"
+        },
+        "intent_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Intent Digest",
+          "type": "string"
+        },
+        "intent_id": {
+          "minLength": 1,
+          "title": "Intent Id",
+          "type": "string"
+        },
+        "mode": {
+          "const": "replay",
+          "default": "replay",
+          "title": "Mode",
+          "type": "string"
+        },
+        "policy_digest": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Digest"
+        },
+        "portfolio_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Portfolio Digest",
+          "type": "string"
+        },
+        "projected_cash": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Projected Cash"
+        },
+        "reasons": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "reservation_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Reservation Digest",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "valid_until": {
+          "format": "date-time",
+          "title": "Valid Until",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "intent_id",
+        "approved",
+        "reasons",
+        "evaluated_at",
+        "valid_until",
+        "intent_digest",
+        "portfolio_digest",
+        "policy_digest",
+        "estimated_notional",
+        "reservation_digest"
+      ],
+      "title": "RiskDecision",
+      "type": "object"
+    },
+    "RiskPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_instrument_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Allowed Instrument Ids",
+          "type": "array"
+        },
+        "approval_ttl_seconds": {
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Approval Ttl Seconds",
+          "type": "integer"
+        },
+        "fixture": {
+          "title": "Fixture",
+          "type": "boolean"
+        },
+        "market_close_utc_minute": {
+          "maximum": 1440,
+          "minimum": 1,
+          "title": "Market Close Utc Minute",
+          "type": "integer"
+        },
+        "market_open_utc_minute": {
+          "maximum": 1439,
+          "minimum": 0,
+          "title": "Market Open Utc Minute",
+          "type": "integer"
+        },
+        "market_weekdays": {
+          "items": {
+            "maximum": 6,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Market Weekdays",
+          "type": "array"
+        },
+        "max_asset_fraction": {
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Asset Fraction",
+          "type": "string"
+        },
+        "max_daily_loss_fraction": {
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Daily Loss Fraction",
+          "type": "string"
+        },
+        "max_data_age_seconds": {
+          "minimum": 1,
+          "title": "Max Data Age Seconds",
+          "type": "integer"
+        },
+        "max_drawdown_fraction": {
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Drawdown Fraction",
+          "type": "string"
+        },
+        "max_order_notional": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Order Notional",
+          "type": "string"
+        },
+        "max_orders_per_day": {
+          "minimum": 1,
+          "title": "Max Orders Per Day",
+          "type": "integer"
+        },
+        "max_portfolio_age_seconds": {
+          "minimum": 1,
+          "title": "Max Portfolio Age Seconds",
+          "type": "integer"
+        },
+        "max_position_fraction": {
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Position Fraction",
+          "type": "string"
+        },
+        "max_sector_fraction": {
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Sector Fraction",
+          "type": "string"
+        },
+        "max_spread_bps": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Spread Bps",
+          "type": "string"
+        },
+        "max_total_exposure_fraction": {
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Total Exposure Fraction",
+          "type": "string"
+        },
+        "min_cash_fraction": {
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Min Cash Fraction",
+          "type": "string"
+        },
+        "min_daily_volume": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Min Daily Volume",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "replay",
+            "paper",
+            "live"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "policy_id": {
+          "minLength": 1,
+          "title": "Policy Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "policy_id",
+        "version",
+        "fixture",
+        "mode",
+        "allowed_instrument_ids",
+        "max_order_notional",
+        "max_position_fraction",
+        "max_asset_fraction",
+        "max_sector_fraction",
+        "max_total_exposure_fraction",
+        "max_spread_bps",
+        "min_daily_volume",
+        "market_open_utc_minute",
+        "market_close_utc_minute",
+        "market_weekdays",
+        "max_daily_loss_fraction",
+        "max_drawdown_fraction",
+        "min_cash_fraction",
+        "max_orders_per_day",
+        "max_data_age_seconds",
+        "max_portfolio_age_seconds",
+        "approval_ttl_seconds"
+      ],
+      "title": "RiskPolicy",
+      "type": "object"
+    },
+    "TradeIntent": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "daily_volume": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Daily Volume",
+          "type": "string"
+        },
+        "estimated_cost": {
+          "default": "0",
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Estimated Cost",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "expected_valuation_loss": {
+          "default": "0",
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Expected Valuation Loss",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "feed": {
+          "minLength": 1,
+          "title": "Feed",
+          "type": "string"
+        },
+        "holding_period_hours": {
+          "minimum": 1,
+          "title": "Holding Period Hours",
+          "type": "integer"
+        },
+        "instrument": {
+          "$ref": "#/$defs/Instrument"
+        },
+        "intent_id": {
+          "minLength": 1,
+          "title": "Intent Id",
+          "type": "string"
+        },
+        "market_data_at": {
+          "format": "date-time",
+          "title": "Market Data At",
+          "type": "string"
+        },
+        "market_data_available_at": {
+          "format": "date-time",
+          "title": "Market Data Available At",
+          "type": "string"
+        },
+        "mode": {
+          "default": "replay",
+          "enum": [
+            "replay",
+            "paper",
+            "live"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "quantity": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Quantity",
+          "type": "string"
+        },
+        "reference_price": {
+          "gt": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Reference Price",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "buy",
+            "sell"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "signal_at": {
+          "format": "date-time",
+          "title": "Signal At",
+          "type": "string"
+        },
+        "sleeve": {
+          "enum": [
+            "fundamental",
+            "tactical",
+            "protection"
+          ],
+          "title": "Sleeve",
+          "type": "string"
+        },
+        "spread_bps": {
+          "ge": 0,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Spread Bps",
+          "type": "string"
+        },
+        "strategy_id": {
+          "minLength": 1,
+          "title": "Strategy Id",
+          "type": "string"
+        },
+        "strategy_version": {
+          "minimum": 1,
+          "title": "Strategy Version",
+          "type": "integer"
+        },
+        "thesis_version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Thesis Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "intent_id",
+        "instrument",
+        "sleeve",
+        "side",
+        "quantity",
+        "reference_price",
+        "daily_volume",
+        "spread_bps",
+        "market_data_available_at",
+        "created_at",
+        "expires_at",
+        "signal_at",
+        "market_data_at",
+        "feed",
+        "strategy_id",
+        "strategy_version",
+        "evidence_ids",
+        "holding_period_hours"
+      ],
+      "title": "TradeIntent",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

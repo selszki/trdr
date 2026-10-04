@@ -1,0 +1,67 @@
+{
+  "backend": {
+    "command": "PYTHONPATH=backend TRDR_TEST_DSN='postgresql:///trdr_test?host=/private/tmp&port=55432' python3 -m pytest -q backend/tests",
+    "database": "PostgreSQL 16.15 Homebrew with pgvector 0.8.1; dedicated local trdr_test; Docker not exercised",
+    "result": "109 passed, 0 failed, 0 skipped"
+  },
+  "browser": {
+    "interaction_evidence": "Playwright DOM: research loaded; three sleeve selection and company watchlist navigation worked at desktop size; execution-disabled labels and evidence links present; document scrollWidth equals viewport width 1440.",
+    "visual_capture": "Not verified: Playwright screenshot timed out three times; CUA fallback denied access because admin-enforced security policy check unavailable. No security controls bypassed."
+  },
+  "contracts": {
+    "command": "PYTHONPATH=backend python3 scripts/generate_contracts.py --check",
+    "result": "Decision contracts are current"
+  },
+  "data_hash": "8114e8f0f5d60a1493fb3b3a1771b29cf355340794c9f2f862688ddfc22a11d1",
+  "frontend": {
+    "build": "TypeScript typecheck and production Vite build passed",
+    "commands": [
+      "npm test",
+      "npm run build"
+    ],
+    "result": "14 passed, 0 failed, 0 skipped"
+  },
+  "git_state": "main has no commits; existing initial implementation remains uncommitted",
+  "local_api_smoke": {
+    "base_url": "http://127.0.0.1:8102",
+    "execution_enabled": false,
+    "m1_company_observations": 8,
+    "replay": "matches frozen artifact",
+    "result": "passed",
+    "source_payloads": "all 3 hashes reconstructed",
+    "watchlist": "all 16 identity unverified and no assigned instrument"
+  },
+  "not_verified": [
+    "GitHub Actions execution",
+    "Docker Compose startup during M2",
+    "External repository runtime integration",
+    "Live market-data or model provider access",
+    "Alpaca paper broker observations",
+    "Live execution",
+    "Desktop packaging",
+    "VPS deployment"
+  ],
+  "policy_hash": "57a0db092d20bae7c3c95cf5dcb74331c20c27637b864a57e64e650006e3fee8",
+  "replay_report_sha256": "47dc1d31ab52ef9dafe72c44555ef4cea5f3592394233dc690d0bc827bf4038e",
+  "source_files_sha256": {
+    "backend/trdr/__init__.py": "746a0c04b2216972039f4e2cc9c92a9e383786b3914f5e5ed2d933afbf22ddb4",
+    "backend/trdr/api.py": "b87fd1c70dd19e0e142e0fe865e5929a826ebaa82152bf95c4842cd8373db910",
+    "backend/trdr/contracts.py": "3b59265e5e927488c049973ba3c644bdffc9f6779b1dc4ad5d677e4f6bb66e13",
+    "backend/trdr/decisions.py": "9f86831b9e872dd80fa8d3d5b65bfbe7fc0dad9ce2e41a9d17a37977029e06d1",
+    "backend/trdr/demo_replay.py": "139405a5fc8b2d670f19896b713871ec2b1ddbffc52a60a3ee5043e96d4ae2f7",
+    "backend/trdr/migrations.py": "a58b8e03e29bba2d3c79a212048d5310886e45bd7c5ef3a62688939ff99ac895",
+    "backend/trdr/replay.py": "ebca24616c16780ae32a56b1ef9ff73330b08c238cf680c23a245f52fd423027",
+    "backend/trdr/risk.py": "1214e5c288560b87a584fb55b7699a22eb5ab56979053c38fcdb0fbac643746f",
+    "backend/trdr/seed_demo.py": "343428b6246fdd0eeecd9dc206ce043e2f0fb6fb224e5245d8e3567a8af007e4",
+    "backend/trdr/sources/__init__.py": "25b199d468fa85e91ae5fc383a17c457f6afc702fdc64c03073003ec6f602108",
+    "backend/trdr/sources/_common.py": "92f33276dc0f75bcc97b53d53e4fdc5bb67d88bef5ca83e33a870489d9f90225",
+    "backend/trdr/sources/fred.py": "d7aa55ecd6b6e2ef9e0fe1af1ff58cbad141aa3daa53a6628ee553c5e045ea6c",
+    "backend/trdr/sources/sec.py": "a4bc153bba5989cb12d27da39a254958a38431269c0c6d6717f67379b9c0d3e8",
+    "backend/trdr/store.py": "be899395d396aa087cb4b82b9a81444813a48584b8d6269ad8edbb728b5520a3",
+    "backend/trdr/strategies.py": "74fbd0f229250415883dca07daf758c1712883c06e7a44ec748a3d013ebf404d",
+    "frontend/src/contracts.generated.ts": "7bd61c42045e8c169e6e6973d7e4f5b80afe844b4af1b104b35cb3aef90e629f"
+  },
+  "source_tree_sha256": "a64b31bb1ca0671fdd24e38ce657b856872bc44aafc4823782a1a5f69c2c8a73",
+  "strategy_hash": "4d8ecffe67f9ec7cc87bd90bfbaac4a4d2fc54a7df2d57061d1f9dd6026edf9c",
+  "verified_on": "2026-10-04"
+}
