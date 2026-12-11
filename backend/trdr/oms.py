@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -197,6 +198,56 @@ class OrderManager:
             (client_order_id,),
         ).fetchone()
         return OrderRecord(*row) if row is not None else None
+
+    def open_orders(self) -> list[OrderRecord]:
+        rows = self.conn.execute(
+            f"""SELECT {_ORDER_COLUMNS} FROM orders
+                WHERE status NOT IN ('filled', 'cancelled', 'rejected', 'expired')
+                ORDER BY created_at""",
+        ).fetchall()
+        return [OrderRecord(*row) for row in rows]
+
+    def all_orders(self, *, limit: int = 1000) -> list[OrderRecord]:
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        rows = self.conn.execute(
+            f"SELECT {_ORDER_COLUMNS} FROM orders ORDER BY created_at DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
+        return [OrderRecord(*row) for row in rows]
+
+    def mark_unknown(self, order_id: str, *, reason: str, actor: str) -> OrderRecord:
+        """Record that the broker outcome cannot be established."""
+
+        if not reason:
+            raise ValueError("reason is required")
+        self._set_status(
+            order_id, "unknown", detail={"reason": reason}, actor=actor, now=self._now()
+        )
+        self.conn.commit()
+        return self.get(order_id)
+
+    def record_incident(
+        self, *, kind: str, severity: str, detail: dict[str, Any], actor: str
+    ) -> str:
+        if severity not in ("info", "warning", "critical"):
+            raise ValueError("severity must be info, warning or critical")
+        incident_id = "inc-" + uuid.uuid4().hex[:24]
+        self.conn.execute(
+            """INSERT INTO incidents (incident_id, kind, severity, detail, created_at)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (
+                incident_id,
+                kind,
+                severity,
+                json.dumps(detail, sort_keys=True, separators=(",", ":"), default=str),
+                self._now(),
+            ),
+        )
+        self._audit(
+            actor, "incident.opened", incident_id, {"kind": kind, "severity": severity}
+        )
+        return incident_id
 
     def kill_switch_engaged(self) -> bool:
         row = self.conn.execute(

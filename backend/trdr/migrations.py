@@ -214,6 +214,21 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "INSERT INTO kill_switch_state (id, engaged, updated_at) VALUES (1, FALSE, now())",
         ),
     ),
+    (
+        6,
+        (
+            """CREATE TABLE incidents (
+                incident_id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                severity TEXT NOT NULL CHECK (severity IN ('info', 'warning', 'critical')),
+                detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL,
+                resolved_at TIMESTAMPTZ
+            )""",
+            """CREATE INDEX incidents_open_idx ON incidents (created_at)
+                WHERE resolved_at IS NULL""",
+        ),
+    ),
 )
 
 
