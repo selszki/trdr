@@ -67,11 +67,15 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             until = min(until, expiry)
         bindings = (_safe_digest(intent), _safe_digest(portfolio), _safe_digest(policy) if policy is not None else None, _reservation_digest(pending))
         identity = json.dumps([*bindings, now.isoformat(), reasons], separators=(',', ':'))
+        mode = getattr(intent, 'mode', 'replay')
+        if mode not in ('replay', 'paper', 'live'):
+            mode = 'replay'
         return RiskDecision(decision_id=str(uuid5(NAMESPACE_URL, identity)), intent_id=getattr(intent,'intent_id','invalid'),
                             approved=not reasons, reasons=tuple(reasons), evaluated_at=now, valid_until=until,
                             intent_digest=bindings[0], portfolio_digest=bindings[1], policy_digest=bindings[2],
                             reservation_digest=bindings[3], estimated_notional=notional,
-                            projected_cash=projected_cash if projected_cash is not None and projected_cash >= ZERO else None)
+                            projected_cash=projected_cash if projected_cash is not None and projected_cash >= ZERO else None,
+                            mode=mode)
 
     # Diagnose only valid aware fields before whole-contract validation.
     def aware(value):
@@ -99,9 +103,9 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
         deny('policy_invalid')
         return result()
 
-    if intent.mode != 'replay' or policy.mode != 'replay':
+    if intent.mode != policy.mode:
         deny('mode_disabled')
-    if not policy.fixture:
+    elif policy.mode == 'replay' and not policy.fixture:
         deny('fixture_policy_required')
     if portfolio.paused:
         deny('portfolio_paused')
@@ -259,7 +263,8 @@ def approval_matches(decision, intent, portfolio, policy, now, pending=()) -> bo
         portfolio = _validated(PortfolioSnapshot,portfolio)
         policy = _validated(RiskPolicy,policy)
         return (decision.approved and not decision.reasons
-                and intent.mode == policy.mode == 'replay' and policy.fixture
+                and intent.mode == policy.mode == decision.mode
+                and (policy.mode != 'replay' or policy.fixture)
                 and decision.evaluated_at <= now < decision.valid_until
                 and now < intent.expires_at
                 and decision.intent_id == intent.intent_id

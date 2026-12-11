@@ -67,6 +67,7 @@ class TradeIntent(DecisionContract):
     intent_id: Identifier
     instrument: Instrument
     sleeve: Literal['fundamental', 'tactical', 'protection']
+    horizon: Literal['intraday', 'swing', 'position'] = 'position'
     side: Literal['buy', 'sell']
     quantity: PositiveAmount
     reference_price: PositiveAmount

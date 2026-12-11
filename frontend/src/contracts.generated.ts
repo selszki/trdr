@@ -141,6 +141,7 @@ export type TradeIntent = {
   readonly intent_id: string;
   readonly instrument: Instrument;
   readonly sleeve: "fundamental" | "tactical" | "protection";
+  readonly horizon?: "intraday" | "swing" | "position";
   readonly side: "buy" | "sell";
   readonly quantity: string;
   readonly reference_price: string;

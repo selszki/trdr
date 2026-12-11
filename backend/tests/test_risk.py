@@ -192,6 +192,23 @@ def test_reserved_and_candidate_costs_cannot_cross_hard_loss_limits():
     assert 'drawdown_limit' in decision.reasons
 
 
+def test_paper_mode_approval_is_recorded_and_consumable():
+    risk = import_module('trdr.risk')
+    i, p, c, e = inputs()
+    i = i.model_copy(update={'mode': 'paper'})
+    c = c.model_copy(update={'mode': 'paper', 'fixture': False})
+    decision = risk.evaluate_risk(i, p, c, NOW, evidence=(e,))
+    assert decision.approved, decision.reasons
+    assert decision.mode == 'paper'
+    assert risk.approval_matches(decision, i, p, c, NOW)
+
+
+def test_paper_mode_requires_matching_intent_and_policy_modes():
+    decision = evaluate(intent={'mode': 'paper'})
+    assert not decision.approved
+    assert 'mode_disabled' in decision.reasons
+
+
 def test_naive_approval_consumption_time_fails_closed():
     risk=import_module('trdr.risk')
     i,p,c,e=inputs()

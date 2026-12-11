@@ -890,6 +890,16 @@
           "title": "Holding Period Hours",
           "type": "integer"
         },
+        "horizon": {
+          "default": "position",
+          "enum": [
+            "intraday",
+            "swing",
+            "position"
+          ],
+          "title": "Horizon",
+          "type": "string"
+        },
         "instrument": {
           "$ref": "#/$defs/Instrument"
         },
