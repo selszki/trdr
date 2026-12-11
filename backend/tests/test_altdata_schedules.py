@@ -1,6 +1,6 @@
 import pytest
 
-from trdr.service import altdata_schedules
+from trdr.service import altdata_schedules, sandbox_schedule
 
 
 FORM4 = {
@@ -66,6 +66,27 @@ def test_congress_schedule_requires_source_credentials():
         altdata_schedules(
             {"TRDR_CONGRESS_INSTRUMENT_ID": "MACRO:CONGRESS"}
         )
+
+
+def test_sandbox_schedule_is_optional_and_fails_closed_when_partial():
+    assert sandbox_schedule({}) is None
+    schedule = sandbox_schedule(
+        {
+            "TRDR_SANDBOX_INSTRUMENT_ID": "AAPL",
+            "TRDR_SANDBOX_TIMEFRAME": "1Day",
+            "TRDR_SANDBOX_INTERVAL_SECONDS": "3600",
+            "TRDR_SANDBOX_LOOKBACK": "10",
+        }
+    )
+    assert schedule is not None
+    assert schedule.job_type == "sandbox-run"
+    assert schedule.interval_seconds == 3600
+    assert schedule.payload["instrument_id"] == "AAPL"
+    assert schedule.payload["lookback"] == 10
+    assert schedule.payload["holding_hours"] == 120
+
+    with pytest.raises(ValueError, match="INSTRUMENT_ID"):
+        sandbox_schedule({"TRDR_SANDBOX_INTERVAL_SECONDS": "60"})
 
 
 def test_apify_mention_schedule_parses_input_and_requires_a_token():

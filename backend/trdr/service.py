@@ -22,6 +22,7 @@ from trdr.handlers import (
     make_altdata_handlers,
     make_market_data_handlers,
     make_operations_handlers,
+    make_sandbox_handlers,
 )
 from trdr.sources.apify import ApifyClient
 from trdr.sources.congress import CongressDisclosureSource
@@ -85,6 +86,7 @@ def build_runtime(
 
     clock = clock or SystemClock()
     configured_schedules = altdata_schedules(os.environ)
+    configured_sandbox = sandbox_schedule(os.environ)
     conn = psycopg.connect(config.database_dsn)
     apply_migrations(conn)
 
@@ -126,6 +128,20 @@ def build_runtime(
             knowledge=KnowledgeStore(conn, clock),
         )
     )
+    if configured_sandbox is not None:
+        sandbox_broker = PaperBroker(_unconfigured_paper_price)
+        sandbox_orders = OrderManager(
+            conn, sandbox_broker, clock, origin="sandbox"
+        )
+        handlers.update(
+            make_sandbox_handlers(
+                bar_store=BarStore(conn),
+                knowledge=KnowledgeStore(conn, clock),
+                orders=sandbox_orders,
+                broker=sandbox_broker,
+                clock=clock,
+            )
+        )
     if data_client is not None:
         handlers.update(
             make_market_data_handlers(data_client, BarStore(conn), clock)
@@ -142,6 +158,12 @@ def build_runtime(
                 f"{schedule.job_type} is scheduled but its handler is not configured"
             )
         schedules.append(schedule)
+    if configured_sandbox is not None:
+        if "sandbox-run" not in handlers:
+            raise RuntimeError(
+                "sandbox-run is scheduled but its handler is not configured"
+            )
+        schedules.append(configured_sandbox)
     scheduler = Scheduler(queue, schedules, clock)
     worker = Worker(
         queue,
@@ -343,6 +365,62 @@ def altdata_schedules(
         )
 
     return schedules
+
+
+def sandbox_schedule(
+    env: Mapping[str, str] | None = None,
+) -> Schedule | None:
+    values = os.environ if env is None else env
+
+    def get(name: str) -> str:
+        return (values.get(name) or "").strip()
+
+    instrument = get("TRDR_SANDBOX_INSTRUMENT_ID")
+    if not instrument:
+        group = [
+            get(name)
+            for name in (
+                "TRDR_SANDBOX_SYMBOL",
+                "TRDR_SANDBOX_TIMEFRAME",
+                "TRDR_SANDBOX_FEED",
+                "TRDR_SANDBOX_EQUITY",
+                "TRDR_SANDBOX_INTERVAL_SECONDS",
+            )
+        ]
+        if any(group):
+            raise ValueError(
+                "sandbox schedule requires TRDR_SANDBOX_INSTRUMENT_ID"
+            )
+        return None
+
+    payload: dict[str, Any] = {
+        "instrument_id": instrument,
+        "symbol": get("TRDR_SANDBOX_SYMBOL") or instrument,
+        "asset_class": get("TRDR_SANDBOX_ASSET_CLASS") or "equity",
+        "sector": get("TRDR_SANDBOX_SECTOR") or "unknown",
+        "timeframe": get("TRDR_SANDBOX_TIMEFRAME") or "1Day",
+        "feed": get("TRDR_SANDBOX_FEED") or "SIP",
+    }
+    for env_name, payload_name in (
+        ("TRDR_SANDBOX_ENTRY_THRESHOLD", "entry_threshold"),
+        ("TRDR_SANDBOX_EXIT_THRESHOLD", "exit_threshold"),
+        ("TRDR_SANDBOX_EQUITY", "equity"),
+        ("TRDR_SANDBOX_SPREAD_BPS", "spread_bps"),
+        ("TRDR_SANDBOX_FEE", "fee"),
+        ("TRDR_SANDBOX_SLIPPAGE_FRACTION", "slippage_fraction"),
+    ):
+        value = get(env_name)
+        if value:
+            payload[payload_name] = value
+    payload["lookback"] = _interval(values, "TRDR_SANDBOX_LOOKBACK", 20)
+    payload["holding_hours"] = _interval(
+        values, "TRDR_SANDBOX_HOLDING_HOURS", 120
+    )
+    return Schedule(
+        "sandbox-run",
+        _interval(values, "TRDR_SANDBOX_INTERVAL_SECONDS", 86_400),
+        payload,
+    )
 
 
 def _interval(

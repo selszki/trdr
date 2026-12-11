@@ -304,6 +304,14 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 CHECK (side IN ('buy', 'sell', 'short', 'cover'))""",
         ),
     ),
+    (
+        9,
+        (
+            "ALTER TABLE orders ADD COLUMN origin TEXT NOT NULL DEFAULT 'live'",
+            "ALTER TABLE fills ADD COLUMN origin TEXT NOT NULL DEFAULT 'live'",
+            "CREATE INDEX orders_origin_idx ON orders (origin, status)",
+        ),
+    ),
 )
 
 

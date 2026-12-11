@@ -93,11 +93,19 @@ def client_order_id(intent: TradeIntent, decision: RiskDecision) -> str:
 
 class OrderManager:
     def __init__(
-        self, conn: Connection, broker: BrokerAdapter, clock: Clock | None = None
+        self,
+        conn: Connection,
+        broker: BrokerAdapter,
+        clock: Clock | None = None,
+        *,
+        origin: str = "live",
     ):
+        if origin not in ("live", "sandbox"):
+            raise ValueError("origin must be live or sandbox")
         self.conn = conn
         self.broker = broker
         self.clock = clock or SystemClock()
+        self.origin = origin
 
     def submit(
         self, intent: TradeIntent, decision: RiskDecision, *, actor: str
@@ -118,9 +126,9 @@ class OrderManager:
                (order_id, client_order_id, intent_id, risk_decision_id, instrument_id,
                 symbol, side, quantity, order_type, time_in_force, status,
                 broker_order_id, filled_quantity, average_price, created_at, updated_at,
-                sleeve, horizon)
+                sleeve, horizon, origin)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'market', 'day', 'proposed',
-                       NULL, 0, NULL, %s, %s, %s, %s)""",
+                       NULL, 0, NULL, %s, %s, %s, %s, %s)""",
             (
                 order_id,
                 client_id,
@@ -134,6 +142,7 @@ class OrderManager:
                 now,
                 intent.sleeve,
                 intent.horizon,
+                self.origin,
             ),
         )
         self._event(order_id, "proposed", now, {"intent_id": intent.intent_id})
@@ -197,7 +206,9 @@ class OrderManager:
 
     def get(self, order_id: str) -> OrderRecord:
         row = self.conn.execute(
-            f"SELECT {_ORDER_COLUMNS} FROM orders WHERE order_id = %s", (order_id,)
+            f"""SELECT {_ORDER_COLUMNS} FROM orders
+                WHERE order_id = %s AND origin = %s""",
+            (order_id, self.origin),
         ).fetchone()
         if row is None:
             raise KeyError(order_id)
@@ -205,8 +216,9 @@ class OrderManager:
 
     def by_client_order_id(self, client_order_id: str) -> OrderRecord | None:
         row = self.conn.execute(
-            f"SELECT {_ORDER_COLUMNS} FROM orders WHERE client_order_id = %s",
-            (client_order_id,),
+            f"""SELECT {_ORDER_COLUMNS} FROM orders
+                WHERE client_order_id = %s AND origin = %s""",
+            (client_order_id, self.origin),
         ).fetchone()
         return OrderRecord(*row) if row is not None else None
 
@@ -214,7 +226,9 @@ class OrderManager:
         rows = self.conn.execute(
             f"""SELECT {_ORDER_COLUMNS} FROM orders
                 WHERE status NOT IN ('filled', 'cancelled', 'rejected', 'expired')
+                  AND origin = %s
                 ORDER BY created_at""",
+            (self.origin,),
         ).fetchall()
         return [OrderRecord(*row) for row in rows]
 
@@ -222,8 +236,10 @@ class OrderManager:
         if limit < 1:
             raise ValueError("limit must be positive")
         rows = self.conn.execute(
-            f"SELECT {_ORDER_COLUMNS} FROM orders ORDER BY created_at DESC LIMIT %s",
-            (limit,),
+            f"""SELECT {_ORDER_COLUMNS} FROM orders
+                WHERE origin = %s
+                ORDER BY created_at DESC LIMIT %s""",
+            (self.origin, limit),
         ).fetchall()
         return [OrderRecord(*row) for row in rows]
 
@@ -364,8 +380,8 @@ class OrderManager:
             self.conn.execute(
                 """INSERT INTO fills
                    (fill_id, order_id, instrument_id, side, quantity, price, fee,
-                    slippage, filled_at)
-                   SELECT %s, %s, %s, side, %s, %s, 0, 0, %s
+                    slippage, filled_at, origin)
+                   SELECT %s, %s, %s, side, %s, %s, 0, 0, %s, %s
                    FROM orders WHERE order_id = %s
                    ON CONFLICT (fill_id) DO NOTHING""",
                 (
@@ -375,6 +391,7 @@ class OrderManager:
                     broker_order.filled_quantity,
                     broker_order.average_price,
                     now,
+                    self.origin,
                     order_id,
                 ),
             )

@@ -35,6 +35,7 @@ def attribution_report(
            FROM fills AS f
            JOIN orders AS o ON o.order_id = f.order_id
            WHERE f.filled_at >= %s AND f.filled_at < %s
+             AND o.origin = 'live'
            GROUP BY o.sleeve, o.horizon
            ORDER BY o.sleeve, o.horizon""",
         (since, until),

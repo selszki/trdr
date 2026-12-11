@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
+from trdr.backtest import BacktestConfig
 from trdr.clock import Clock
+from trdr.decisions import Instrument
 from trdr.ingest.observations import ingest_normalized_rows
 from trdr.jobs import Job
 from trdr.marketdata import AlpacaDataClient, BarStore, ingest_bars
+from trdr.sandbox import run_risk_gated_sandbox, sandbox_policy
 from trdr.sources.apify import ingest_apify_companies, ingest_apify_mentions
 from trdr.sources.congress import ingest_congress
 from trdr.sources.form4 import ingest_form4_discovery, normalize_form4
@@ -193,6 +197,92 @@ def make_altdata_handlers(
         handlers["ingest-apify-companies"] = ingest_apify_companies_handler
 
     return handlers
+
+
+def make_sandbox_handlers(
+    *,
+    bar_store: BarStore,
+    knowledge: Any,
+    orders: Any,
+    broker: Any,
+    clock: Clock,
+) -> dict[str, Any]:
+    """Handler for a scheduled, risk-gated sandbox run."""
+
+    def sandbox_run_handler(job: Job) -> dict[str, Any]:
+        payload = job.payload
+        for name in ("instrument_id", "symbol", "asset_class", "timeframe", "feed"):
+            if name not in payload:
+                raise ValueError(f"sandbox-run payload missing {name}")
+        instrument = Instrument(
+            instrument_id=str(payload["instrument_id"]),
+            symbol=str(payload["symbol"]),
+            asset_class=str(payload["asset_class"]),
+            sector=str(payload.get("sector", "unknown")),
+            active=True,
+            liquid=True,
+        )
+        config = BacktestConfig(
+            lookback=_positive_int(payload, "lookback", 20),
+            entry_threshold=Decimal(str(payload.get("entry_threshold", "0.01"))),
+            exit_threshold=Decimal(str(payload.get("exit_threshold", "-0.005"))),
+            fee=Decimal(str(payload.get("fee", "1"))),
+            slippage_fraction=Decimal(
+                str(payload.get("slippage_fraction", "0.001"))
+            ),
+            lot_size=Decimal(str(payload.get("lot_size", "1"))),
+            risk_fraction=Decimal(str(payload.get("risk_fraction", "0.01"))),
+            stop_distance_fraction=Decimal(
+                str(payload.get("stop_distance_fraction", "0.05"))
+            ),
+            max_position_fraction=Decimal(
+                str(payload.get("max_position_fraction", "0.5"))
+            ),
+            initial_equity=Decimal(str(payload.get("equity", "100000"))),
+        )
+        as_of = (
+            _parse_time(payload["as_of"], "as_of")
+            if "as_of" in payload
+            else clock.now()
+        )
+        spread = Decimal(str(payload.get("spread_bps", "5")))
+        report = run_risk_gated_sandbox(
+            bar_store,
+            knowledge,
+            orders,
+            broker,
+            policy=sandbox_policy(
+                instrument.instrument_id,
+                max_spread_bps=max(Decimal("50"), spread),
+            ),
+            instrument=instrument,
+            timeframe=str(payload["timeframe"]),
+            feed=str(payload["feed"]),
+            as_of=as_of,
+            config=config,
+            spread_bps=spread,
+            holding_hours=_positive_int(payload, "holding_hours", 120),
+            actor=f"worker:{job.run_id}",
+        )
+        return {
+            "approved": report.approved,
+            "denied": report.denied,
+            "fills": report.fills,
+            "note_id": report.note_id,
+        }
+
+    return {"sandbox-run": sandbox_run_handler}
+
+
+def _positive_int(payload: dict[str, Any], name: str, default: int) -> int:
+    raw = payload.get(name, default)
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be an integer") from None
+    if value < 1:
+        raise ValueError(f"{name} must be positive")
+    return value
 
 
 def _parse_time(value: Any, name: str) -> datetime:

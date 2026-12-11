@@ -29,7 +29,7 @@ def cost_report(
     rows = conn.execute(
         """SELECT instrument_id, quantity, price, fee, slippage
            FROM fills
-           WHERE filled_at >= %s AND filled_at < %s""",
+           WHERE filled_at >= %s AND filled_at < %s AND origin = 'live'""",
         (since, until),
     ).fetchall()
     notional = Decimal("0")
