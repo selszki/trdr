@@ -58,6 +58,16 @@ class Runtime:
         )
         return {"scheduled": scheduled, "processed": processed}
 
+    def startup(self) -> Any:
+        """Reconcile once before serving; refuse to start on unexplained drift."""
+
+        report = self.reconciler.reconcile(actor="startup")
+        if report.drift:
+            raise RuntimeError(
+                f"startup reconciliation found {len(report.drift)} discrepancies"
+            )
+        return report
+
     def close(self) -> None:
         self.conn.close()
 
@@ -158,11 +168,14 @@ def serve(
     max_cycles: int | None = None,
     interval: float = 1.0,
     sleep: Callable[[float], None] = time.sleep,
+    startup: bool = True,
 ) -> int:
     if max_cycles is not None and max_cycles < 1:
         raise ValueError("max_cycles must be positive")
     if interval < 0:
         raise ValueError("interval must not be negative")
+    if startup:
+        runtime.startup()
     cycles = 0
     while max_cycles is None or cycles < max_cycles:
         runtime.tick()

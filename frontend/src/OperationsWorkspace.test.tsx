@@ -64,6 +64,15 @@ const notes = {
   ],
 }
 
+const knowledgeReport = {
+  hypotheses: { open: 1 },
+  experiments: {},
+  notes: 1,
+  calibration_rows: 0,
+  best_brier: null,
+  latest_note_at: '2026-01-05T15:00:00Z',
+}
+
 function payloadFor(url: string) {
   if (url === '/healthz') return { status: 'ok', database: 'ok' }
   if (url === '/api/v1/status') {
@@ -74,6 +83,7 @@ function payloadFor(url: string) {
   if (url.startsWith('/api/v1/costs')) return costs
   if (url.startsWith('/api/v1/attribution')) return attribution
   if (url.startsWith('/api/v1/knowledge/notes')) return notes
+  if (url === '/api/v1/knowledge/report') return knowledgeReport
   throw new Error('Unexpected URL ' + url)
 }
 
@@ -116,6 +126,9 @@ describe('operations workspace', () => {
     const knowledgeRegion = screen.getByRole('region', { name: 'Knowledge' })
     expect(within(knowledgeRegion).getByText('AAPL demand')).toBeInTheDocument()
     expect(within(knowledgeRegion).getByText('fact')).toBeInTheDocument()
+
+    expect(screen.getByText('Knowledge notes')).toBeInTheDocument()
+    expect(screen.getByText(/0 calibration rows/)).toBeInTheDocument()
   })
 
   it('shows an actionable error when the API is unavailable', async () => {

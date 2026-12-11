@@ -51,6 +51,14 @@ type KnowledgeNote = {
   payload_hash: string
   available_at: string
 }
+type KnowledgeSummary = {
+  hypotheses: Record<string, number>
+  experiments: Record<string, number>
+  notes: number
+  calibration_rows: number
+  best_brier: string | null
+  latest_note_at: string | null
+}
 type Operations = {
   health: Health
   status: Status
@@ -59,6 +67,7 @@ type Operations = {
   costs: Costs
   attribution: AttributionRow[]
   notes: KnowledgeNote[]
+  knowledge: KnowledgeSummary
 }
 
 function time(value: string): string {
@@ -112,6 +121,7 @@ function useOperations(refresh: number) {
       '/api/v1/costs?' + window,
       '/api/v1/attribution?' + window,
       '/api/v1/knowledge/notes?limit=20',
+      '/api/v1/knowledge/report',
     ]
     Promise.all(urls.map((url) => fetch(url, { signal: controller.signal })))
       .then((responses) => {
@@ -120,18 +130,21 @@ function useOperations(refresh: number) {
         }
         return Promise.all(responses.map((response) => response.json()))
       })
-      .then(([health, status, orders, incidents, costs, attribution, notes]) => {
-        if (controller.signal.aborted) return
-        setData({
-          health: health as Health,
-          status: status as Status,
-          orders: (orders as { orders: Order[] }).orders,
-          incidents: (incidents as { incidents: Incident[] }).incidents,
-          costs: costs as Costs,
-          attribution: (attribution as { rows: AttributionRow[] }).rows,
-          notes: (notes as { notes: KnowledgeNote[] }).notes,
-        })
-      })
+      .then(
+        ([health, status, orders, incidents, costs, attribution, notes, report]) => {
+          if (controller.signal.aborted) return
+          setData({
+            health: health as Health,
+            status: status as Status,
+            orders: (orders as { orders: Order[] }).orders,
+            incidents: (incidents as { incidents: Incident[] }).incidents,
+            costs: costs as Costs,
+            attribution: (attribution as { rows: AttributionRow[] }).rows,
+            notes: (notes as { notes: KnowledgeNote[] }).notes,
+            knowledge: report as KnowledgeSummary,
+          })
+        },
+      )
       .catch((caught: unknown) => {
         if (caught instanceof Error && caught.name === 'AbortError') return
         if (!controller.signal.aborted) setError(true)
@@ -219,6 +232,16 @@ export function OperationsWorkspace() {
               <span>Open incidents</span>
               <strong>{data.status.open_incidents}</strong>
               <small>Reconciliation and drift</small>
+            </article>
+            <article className="ops-card">
+              <span>Knowledge notes</span>
+              <strong>{data.knowledge.notes}</strong>
+              <small>
+                {data.knowledge.calibration_rows} calibration rows
+                {data.knowledge.best_brier
+                  ? ' · best Brier ' + data.knowledge.best_brier
+                  : ''}
+              </small>
             </article>
           </section>
 

@@ -24,6 +24,10 @@ def ops_dsn():
         conn.execute("DELETE FROM orders")
         conn.execute("DELETE FROM incidents")
         conn.execute("DELETE FROM knowledge_notes")
+        conn.execute("DELETE FROM experiment_results")
+        conn.execute("DELETE FROM experiments")
+        conn.execute("DELETE FROM hypotheses")
+        conn.execute("DELETE FROM signal_calibration")
         conn.execute(
             """INSERT INTO orders
                (order_id, client_order_id, intent_id, risk_decision_id, instrument_id,
@@ -141,6 +145,17 @@ def test_knowledge_notes_endpoint_exposes_hashed_provenance(ops_dsn):
     assert len(note["payload_hash"]) == 64
 
 
+def test_knowledge_report_endpoint_summarizes_the_base(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    response = client.get("/api/v1/knowledge/report")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["notes"] == 1
+    assert body["hypotheses"] == {}
+    assert body["experiments"] == {}
+    assert body["best_brier"] is None
+
+
 def test_limits_are_validated(ops_dsn):
     client = TestClient(create_app(ops_dsn))
     assert client.get("/api/v1/orders", params={"limit": 0}).status_code == 422
@@ -156,3 +171,4 @@ def test_operational_routes_require_a_database(monkeypatch):
     assert client.get("/api/v1/costs").status_code == 503
     assert client.get("/api/v1/attribution").status_code == 503
     assert client.get("/api/v1/knowledge/notes").status_code == 503
+    assert client.get("/api/v1/knowledge/report").status_code == 503

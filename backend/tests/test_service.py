@@ -9,6 +9,7 @@ from trdr.broker.paper import PaperBroker
 from trdr.clock import FixedClock
 from trdr.config import LIVE_BASE_URL, PAPER_BASE_URL, RuntimeConfig
 from trdr.migrations import apply_migrations
+from trdr.reconcile import ReconciliationReport
 from trdr.service import build_runtime, serve
 
 
@@ -79,6 +80,48 @@ def test_serve_runs_a_bounded_number_of_cycles(dsn):
     )
     try:
         assert serve(runtime, max_cycles=2, interval=0, sleep=lambda seconds: None) == 2
+    finally:
+        runtime.close()
+
+
+class FakeReconciler:
+    def __init__(self, drift):
+        self.drift = drift
+
+    def reconcile(self, *, actor):
+        return ReconciliationReport(
+            checked=0,
+            updated=0,
+            drift=tuple(self.drift),
+            incident_id=None,
+            paused=bool(self.drift),
+        )
+
+
+def test_startup_reconciles_cleanly(dsn):
+    runtime = build_runtime(
+        config(dsn),
+        clock=FixedClock(NOW),
+        broker=PaperBroker(lambda symbol: Decimal("100")),
+        sleep=lambda seconds: None,
+    )
+    try:
+        assert runtime.startup().drift == ()
+    finally:
+        runtime.close()
+
+
+def test_startup_fails_closed_on_unexplained_drift(dsn):
+    runtime = build_runtime(
+        config(dsn),
+        clock=FixedClock(NOW),
+        broker=PaperBroker(lambda symbol: Decimal("100")),
+        sleep=lambda seconds: None,
+    )
+    runtime.reconciler = FakeReconciler(("ghost-1",))
+    try:
+        with pytest.raises(RuntimeError, match="discrepancies"):
+            runtime.startup()
     finally:
         runtime.close()
 

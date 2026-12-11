@@ -13,6 +13,7 @@ from pydantic import AwareDatetime
 
 from trdr.attribution import attribution_report
 from trdr.costs import cost_report
+from trdr.knowledge_report import knowledge_report
 from trdr.observability import configure_logging, new_request_id
 from trdr.store import ObservationStore
 
@@ -235,6 +236,25 @@ def create_app(dsn: str | None = None) -> FastAPI:
                 }
                 for row in rows
             ]
+        }
+
+    @api.get("/api/v1/knowledge/report")
+    def knowledge_report_route() -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        with psycopg.connect(database_dsn) as conn:
+            report = knowledge_report(conn)
+        return {
+            "hypotheses": report.hypotheses,
+            "experiments": report.experiments,
+            "notes": report.notes,
+            "calibration_rows": report.calibration_rows,
+            "best_brier": None
+            if report.best_brier is None
+            else str(report.best_brier),
+            "latest_note_at": None
+            if report.latest_note_at is None
+            else report.latest_note_at.isoformat(),
         }
 
     @api.get("/api/v1/orders")
