@@ -122,6 +122,7 @@ def test_verified_proposal_flows_through_sizing_risk_oms_and_reconciliation(conn
         EntryPlan(
             instrument=instrument(),
             as_of=NOW,
+            market_data_at=NOW - timedelta(minutes=15),
             reference_price=Decimal("100"),
             equity=Decimal("100000"),
             daily_volume=Decimal("1000000"),

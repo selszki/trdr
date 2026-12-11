@@ -50,6 +50,7 @@ class EntryPlan:
     strategy_version: int = 1
     thesis_version: int = 1
     entry_window_minutes: int = 5
+    market_data_at: datetime | None = None
 
 
 def plan_entry(
@@ -69,6 +70,12 @@ def plan_entry(
         raise PlanRejected("planner supports buy or short entries")
     if not Decimal("1") <= plan.leverage <= Decimal("4"):
         raise PlanRejected("leverage must be between 1 and 4")
+    if plan.market_data_at is None:
+        raise PlanRejected("market_data_at is required")
+    if plan.market_data_at.utcoffset() is None:
+        raise PlanRejected("market_data_at must be timezone-aware")
+    if plan.market_data_at > plan.as_of:
+        raise PlanRejected("market data cannot postdate the decision")
     if (
         not plan.instrument.active
         or not plan.instrument.liquid
@@ -113,7 +120,7 @@ def plan_entry(
         created_at=created,
         expires_at=created + timedelta(minutes=plan.entry_window_minutes),
         signal_at=created,
-        market_data_at=created - timedelta(minutes=15),
+        market_data_at=plan.market_data_at,
         feed=plan.feed,
         strategy_id=plan.strategy_id,
         strategy_version=plan.strategy_version,

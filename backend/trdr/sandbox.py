@@ -104,7 +104,7 @@ def sandbox_policy(
         policy_id="sandbox-policy",
         version=1,
         fixture=False,
-        mode="paper",
+        mode="sim",
         allowed_instrument_ids=(instrument_id,),
         max_order_notional=max_order_notional,
         max_position_fraction=Decimal("0.5"),
@@ -240,7 +240,7 @@ def run_risk_gated_sandbox(
             strategy_version=1,
             evidence_ids=(evidence_id,),
             holding_period_hours=holding_hours,
-            mode="paper",
+            mode="sim",
         )
         positions = ()
         if quantity > 0:
@@ -284,7 +284,13 @@ def run_risk_gated_sandbox(
             if side == "buy"
             else Decimal("1") - config.slippage_fraction
         )
-        broker.fill(order.broker_order_id, quantity=size, price=fill_price)
+        broker.fill(
+            order.broker_order_id,
+            quantity=size,
+            price=fill_price,
+            fee=config.fee,
+            slippage=size * abs(fill_price - execution.close),
+        )
         orders.apply(broker.get(order.broker_order_id), actor=actor)
         fills += 1
         if side == "buy":

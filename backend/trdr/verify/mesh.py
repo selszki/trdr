@@ -66,6 +66,7 @@ class VerificationMesh:
         decision_at: datetime,
         min_confidence: Decimal = Decimal("0.5"),
         statistical_required: bool = True,
+        recompute: Callable[[EvidenceRecord], Decimal | None] | None = None,
     ):
         if not isinstance(decision_at, datetime) or decision_at.utcoffset() is None:
             raise ValueError("decision_at must be timezone-aware")
@@ -76,6 +77,7 @@ class VerificationMesh:
         self.decision_at = decision_at
         self.min_confidence = min_confidence
         self.statistical_required = statistical_required
+        self.recompute = recompute
 
     def verify(self, proposal: Proposal) -> VerificationReport:
         gates = (
@@ -127,10 +129,17 @@ class VerificationMesh:
                 continue
             if claim.value is None:
                 continue
-            if record.value is None:
-                reasons.append(f"evidence {claim.evidence_id} has no numeric value")
+            recomputed = (
+                self.recompute(record)
+                if self.recompute is not None
+                else record.value
+            )
+            if recomputed is None:
+                reasons.append(
+                    f"evidence {claim.evidence_id} cannot be recomputed"
+                )
                 continue
-            difference = abs(claim.value - record.value)
+            difference = abs(claim.value - recomputed)
             if difference > claim.tolerance:
                 reasons.append(
                     f"claim {claim.evidence_id} differs by {difference}"

@@ -111,7 +111,7 @@ export type RiskDecision = {
   readonly estimated_notional: string;
   readonly reservation_digest: string;
   readonly projected_cash?: string | null;
-  readonly mode?: "replay" | "paper" | "live";
+  readonly mode?: "replay" | "paper" | "live" | "sim";
 }
 
 export type RiskPolicy = {
@@ -119,7 +119,7 @@ export type RiskPolicy = {
   readonly policy_id: string;
   readonly version: number;
   readonly fixture: boolean;
-  readonly mode: "replay" | "paper" | "live";
+  readonly mode: "replay" | "paper" | "live" | "sim";
   readonly allowed_instrument_ids: ReadonlyArray<string>;
   readonly max_order_notional: string;
   readonly max_position_fraction: string;
@@ -168,5 +168,5 @@ export type TradeIntent = {
   readonly thesis_version?: number;
   readonly evidence_ids: ReadonlyArray<string>;
   readonly holding_period_hours: number;
-  readonly mode?: "replay" | "paper" | "live";
+  readonly mode?: "replay" | "paper" | "live" | "sim";
 }

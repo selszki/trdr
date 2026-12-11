@@ -21,6 +21,7 @@ from psycopg import Connection
 from trdr.broker.base import BrokerAdapter, BrokerOrder, OrderRequest
 from trdr.clock import Clock, SystemClock
 from trdr.decisions import RiskDecision, TradeIntent, digest
+from trdr.risk import _reservation_digest
 
 
 TERMINAL = frozenset({"filled", "cancelled", "rejected", "expired"})
@@ -108,10 +109,26 @@ class OrderManager:
         self.origin = origin
 
     def submit(
-        self, intent: TradeIntent, decision: RiskDecision, *, actor: str
+        self,
+        intent: TradeIntent,
+        decision: RiskDecision,
+        *,
+        actor: str,
+        portfolio: Any | None = None,
+        pending: tuple[TradeIntent, ...] = (),
     ) -> OrderRecord:
         now = self._now()
         _validate_approval(intent, decision, now)
+        if self.origin == "sandbox" and intent.mode != "sim":
+            raise OmsError("sandbox executor requires sim mode")
+        if self.origin == "live" and intent.mode == "sim":
+            raise OmsError("sim intents require a sandbox executor")
+        if portfolio is not None and decision.portfolio_digest != digest(portfolio):
+            raise OmsError("portfolio changed since approval")
+        if pending and decision.reservation_digest != _reservation_digest(
+            tuple(pending)
+        ):
+            raise OmsError("pending reservations changed since approval")
         if self.kill_switch_engaged():
             raise KillSwitchEngaged("kill switch is engaged")
 
@@ -150,14 +167,14 @@ class OrderManager:
         # Persist the attempt before the external call so a crash cannot lose it.
         self.conn.commit()
 
-        request = OrderRequest(
-            client_order_id=client_id,
-            instrument_id=intent.instrument.instrument_id,
-            symbol=intent.instrument.symbol,
-            side=intent.side,
-            quantity=intent.quantity,
-        )
         try:
+            request = OrderRequest(
+                client_order_id=client_id,
+                instrument_id=intent.instrument.instrument_id,
+                symbol=intent.instrument.symbol,
+                side=intent.side,
+                quantity=intent.quantity,
+            )
             broker_order = self.broker.submit(request)
         except Exception as exc:
             self._set_status(
@@ -284,7 +301,9 @@ class OrderManager:
             return True
         return bool(row[0])
 
-    def engage_kill_switch(self, *, reason: str, actor: str) -> None:
+    def engage_kill_switch(
+        self, *, reason: str, actor: str, cancel_open_orders: bool = True
+    ) -> int:
         if not reason:
             raise ValueError("reason is required")
         self.conn.execute(
@@ -295,6 +314,26 @@ class OrderManager:
         )
         self._audit(actor, "kill_switch.engaged", "kill-switch", {"reason": reason})
         self.conn.commit()
+
+        cancelled = 0
+        if cancel_open_orders:
+            for order in self.open_orders():
+                if order.broker_order_id is None:
+                    continue
+                try:
+                    broker_order = self.broker.cancel(order.broker_order_id)
+                    self._apply_broker_order(
+                        order.order_id, broker_order, actor=actor
+                    )
+                    self.conn.commit()
+                    cancelled += 1
+                except Exception:
+                    self.conn.rollback()
+                    self._audit(
+                        actor, "kill_switch.cancel_failed", order.order_id
+                    )
+                    self.conn.commit()
+        return cancelled
 
     def release_kill_switch(self, *, reason: str, actor: str) -> None:
         if not reason:
@@ -381,7 +420,7 @@ class OrderManager:
                 """INSERT INTO fills
                    (fill_id, order_id, instrument_id, side, quantity, price, fee,
                     slippage, filled_at, origin)
-                   SELECT %s, %s, %s, side, %s, %s, 0, 0, %s, %s
+                   SELECT %s, %s, %s, side, %s, %s, %s, %s, %s, %s
                    FROM orders WHERE order_id = %s
                    ON CONFLICT (fill_id) DO NOTHING""",
                 (
@@ -390,6 +429,8 @@ class OrderManager:
                     instrument_id,
                     broker_order.filled_quantity,
                     broker_order.average_price,
+                    broker_order.fee,
+                    broker_order.slippage,
                     now,
                     self.origin,
                     order_id,
@@ -474,8 +515,8 @@ def _validate_approval(
         raise OmsError("intent must be a TradeIntent")
     if not isinstance(decision, RiskDecision):
         raise OmsError("decision must be a RiskDecision")
-    if intent.mode not in ("paper", "live"):
-        raise OmsError("intent mode must be paper or live")
+    if intent.mode not in ("paper", "live", "sim"):
+        raise OmsError("intent mode must be paper, live or sim")
     if decision.mode != intent.mode:
         raise OmsError("decision mode must match intent mode")
     if not decision.approved or decision.reasons:

@@ -131,9 +131,12 @@ def test_risk_gated_sandbox_trades_through_risk_and_the_paper_broker(env):
     ) == []
 
     sandbox_fills = env["conn"].execute(
-        "SELECT origin FROM fills"
+        "SELECT origin, fee, slippage FROM fills"
     ).fetchall()
-    assert sandbox_fills == [("sandbox",)]
+    assert len(sandbox_fills) == 1
+    assert sandbox_fills[0][0] == "sandbox"
+    assert sandbox_fills[0][1] == Decimal("1")
+    assert sandbox_fills[0][2] > 0
 
     notes = env["knowledge"].notes()
     assert len(notes) == 1

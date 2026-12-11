@@ -75,18 +75,17 @@ class AlpacaBroker:
         self._timeout = timeout
 
     def submit(self, request: OrderRequest) -> BrokerOrder:
-        response = self._request(
-            "POST",
-            "/v2/orders",
-            json_body={
-                "symbol": request.symbol,
-                "qty": str(request.quantity),
-                "side": request.side,
-                "type": request.order_type,
-                "time_in_force": request.time_in_force,
-                "client_order_id": request.client_order_id,
-            },
-        )
+        body = {
+            "symbol": request.symbol,
+            "qty": str(request.quantity),
+            "side": request.broker_side,
+            "type": request.order_type,
+            "time_in_force": request.time_in_force,
+            "client_order_id": request.client_order_id,
+        }
+        if request.position_intent is not None:
+            body["position_intent"] = request.position_intent
+        response = self._request("POST", "/v2/orders", json_body=body)
         if response.status_code == 422:
             existing = self.get_by_client_order_id(request.client_order_id)
             if existing is not None:

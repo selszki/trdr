@@ -72,6 +72,35 @@ def test_unsupported_or_wrong_numbers_fail_grounding():
     assert any("no evidence" in reason for reason in missing.reasons)
 
 
+def test_grounding_can_recompute_from_the_payload():
+    records = evidence(e1=Decimal("100"))
+    good = VerificationMesh(
+        evidence=records.get,
+        entity=lambda instrument_id: instrument_id == "AAPL",
+        decision_at=NOW,
+        recompute=lambda record: Decimal("100"),
+    )
+    assert good.verify(proposal()).approved is True
+
+    bad = VerificationMesh(
+        evidence=records.get,
+        entity=lambda instrument_id: instrument_id == "AAPL",
+        decision_at=NOW,
+        recompute=lambda record: Decimal("90"),
+    )
+    report = bad.verify(proposal())
+    assert any(reason.startswith("grounding:") for reason in report.reasons)
+
+    missing = VerificationMesh(
+        evidence=records.get,
+        entity=lambda instrument_id: instrument_id == "AAPL",
+        decision_at=NOW,
+        recompute=lambda record: None,
+    )
+    report = missing.verify(proposal())
+    assert any("cannot be recomputed" in reason for reason in report.reasons)
+
+
 def test_future_evidence_fails_time_travel():
     records = evidence(e1=Decimal("100"))
     records["e1"] = EvidenceRecord(

@@ -312,6 +312,18 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX orders_origin_idx ON orders (origin, status)",
         ),
     ),
+    (
+        10,
+        (
+            """CREATE TABLE executor_lease (
+                id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+                holder TEXT,
+                expires_at TIMESTAMPTZ,
+                updated_at TIMESTAMPTZ NOT NULL
+            )""",
+            "INSERT INTO executor_lease (id, updated_at) VALUES (1, now())",
+        ),
+    ),
 )
 
 

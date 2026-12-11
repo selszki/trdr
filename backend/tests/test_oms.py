@@ -7,7 +7,13 @@ import pytest
 
 from trdr.broker.paper import PaperBroker
 from trdr.clock import FixedClock
-from trdr.decisions import Instrument, RiskDecision, TradeIntent, digest
+from trdr.decisions import (
+    Instrument,
+    PortfolioSnapshot,
+    RiskDecision,
+    TradeIntent,
+    digest,
+)
 from trdr.migrations import apply_migrations
 from trdr.oms import (
     BrokerSubmissionError,
@@ -145,7 +151,7 @@ def test_submit_refuses_an_invalid_approval(oms, change, match):
 def test_submit_refuses_replay_mode_and_ineligible_instruments(oms):
     manager, _ = oms
     replay = make_intent(mode="replay")
-    with pytest.raises(OmsError, match="paper or live"):
+    with pytest.raises(OmsError, match="paper, live or sim"):
         manager.submit(replay, make_decision(replay, mode="replay"), actor="test")
 
     ineligible = make_intent(instrument=make_intent().instrument.model_copy(update={"liquid": False}))
@@ -157,16 +163,17 @@ def test_fill_is_applied_with_fill_row_and_event(oms):
     manager, broker = oms
     intent = make_intent()
     order = manager.submit(intent, make_decision(intent), actor="test")
-    broker.fill(order.broker_order_id)
+    broker.fill(order.broker_order_id, fee="1", slippage="0.5")
 
     applied = manager.apply(broker.get(order.broker_order_id), actor="test")
     assert applied.status == "filled"
     assert applied.filled_quantity == Decimal("2")
     assert applied.average_price == Decimal("100")
     fills = manager.conn.execute(
-        "SELECT quantity, price FROM fills WHERE order_id = %s", (order.order_id,)
+        "SELECT quantity, price, fee, slippage FROM fills WHERE order_id = %s",
+        (order.order_id,),
     ).fetchall()
-    assert fills == [(Decimal("2"), Decimal("100"))]
+    assert fills == [(Decimal("2"), Decimal("100"), Decimal("1"), Decimal("0.5"))]
     assert event_types(manager.conn, order.order_id) == [
         "proposed",
         "acknowledged",
@@ -195,6 +202,50 @@ def test_kill_switch_blocks_submission_until_released(oms):
 
     manager.release_kill_switch(reason="resolved", actor="owner")
     assert manager.submit(intent, decision, actor="test").status == "acknowledged"
+
+
+def test_executor_origin_requires_a_matching_mode(oms):
+    manager, broker = oms
+    sandbox = OrderManager(manager.conn, broker, FixedClock(NOW), origin="sandbox")
+    paper_intent = make_intent()
+    with pytest.raises(OmsError, match="sim mode"):
+        sandbox.submit(paper_intent, make_decision(paper_intent), actor="test")
+
+    sim_intent = make_intent(mode="sim")
+    with pytest.raises(OmsError, match="sandbox executor"):
+        manager.submit(sim_intent, make_decision(sim_intent), actor="test")
+
+
+def test_stale_portfolio_digest_is_refused(oms):
+    manager, _ = oms
+    intent = make_intent()
+    decision = make_decision(intent)
+    portfolio = PortfolioSnapshot(
+        snapshot_id="s1",
+        as_of=NOW,
+        cash="1000",
+        positions=(),
+        day_start_equity="1000",
+        peak_equity="1000",
+    )
+    with pytest.raises(OmsError, match="portfolio changed"):
+        manager.submit(intent, decision, actor="test", portfolio=portfolio)
+
+
+def test_kill_switch_cancels_open_orders(oms):
+    manager, _ = oms
+    intent = make_intent()
+    order = manager.submit(intent, make_decision(intent), actor="test")
+    assert manager.engage_kill_switch(reason="incident", actor="owner") == 1
+    assert manager.get(order.order_id).status == "cancelled"
+
+
+def test_short_intent_submits_through_the_broker(oms):
+    manager, _ = oms
+    intent = make_intent(side="short")
+    order = manager.submit(intent, make_decision(intent), actor="test")
+    assert order.side == "short"
+    assert order.status == "acknowledged"
 
 
 def test_broker_failure_marks_the_order_unknown(oms):

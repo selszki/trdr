@@ -25,6 +25,8 @@ class _PaperOrder:
     status: str
     filled_quantity: Decimal
     average_price: Decimal | None
+    fee: Decimal = Decimal("0")
+    slippage: Decimal = Decimal("0")
 
 
 class PaperBroker:
@@ -57,6 +59,8 @@ class PaperBroker:
         *,
         quantity: Any | None = None,
         price: Any | None = None,
+        fee: Any = Decimal("0"),
+        slippage: Any = Decimal("0"),
     ) -> BrokerOrder:
         order = self._get_internal(broker_order_id)
         if order.status in TERMINAL:
@@ -72,9 +76,15 @@ class PaperBroker:
         )
         if unit_price <= 0:
             raise ValueError("fill price must be positive")
+        fee_value = _decimal(fee, "fee")
+        slippage_value = _decimal(slippage, "slippage")
+        if fee_value < 0 or slippage_value < 0:
+            raise ValueError("fee and slippage must not be negative")
         previous_value = (order.average_price or Decimal("0")) * order.filled_quantity
         order.filled_quantity += qty
         order.average_price = (previous_value + unit_price * qty) / order.filled_quantity
+        order.fee += fee_value
+        order.slippage += slippage_value
         order.status = (
             "filled" if order.filled_quantity == order.request.quantity else "partially_filled"
         )
@@ -101,6 +111,8 @@ class PaperBroker:
             average_price=order.average_price,
             payload_hash=_payload_hash(order),
             detail=detail,
+            fee=order.fee,
+            slippage=order.slippage,
         )
 
     def get(self, broker_order_id: str) -> BrokerOrder:
@@ -113,6 +125,8 @@ class PaperBroker:
             filled_quantity=order.filled_quantity,
             average_price=order.average_price,
             payload_hash=_payload_hash(order),
+            fee=order.fee,
+            slippage=order.slippage,
         )
 
     def open_orders(self) -> list[BrokerOrder]:
@@ -138,6 +152,8 @@ def _payload_hash(order: _PaperOrder) -> str:
             "quantity": str(order.request.quantity),
             "filled_quantity": str(order.filled_quantity),
             "average_price": None if order.average_price is None else str(order.average_price),
+            "fee": str(order.fee),
+            "slippage": str(order.slippage),
         },
         sort_keys=True,
         separators=(",", ":"),

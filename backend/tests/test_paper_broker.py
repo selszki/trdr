@@ -71,3 +71,36 @@ def test_fill_cannot_exceed_remaining_and_prices_must_be_positive():
         paper.fill(order.broker_order_id, quantity="6")
     with pytest.raises(ValueError, match="positive"):
         paper.fill(order.broker_order_id, quantity="1", price="0")
+
+
+def test_short_and_cover_requests_are_supported():
+    paper = broker()
+    short = OrderRequest(
+        client_order_id="s1",
+        instrument_id="AAPL",
+        symbol="AAPL",
+        side="short",
+        quantity=Decimal("10"),
+    )
+    assert short.broker_side == "sell"
+    assert short.position_intent == "sell_short"
+    order = paper.submit(short)
+    assert order.client_order_id == "s1"
+
+    cover = OrderRequest(
+        client_order_id="c1",
+        instrument_id="AAPL",
+        symbol="AAPL",
+        side="cover",
+        quantity=Decimal("10"),
+    )
+    assert cover.broker_side == "buy"
+    assert cover.position_intent == "buy_to_cover"
+
+
+def test_fill_records_fee_and_slippage():
+    paper = broker()
+    order = paper.submit(request())
+    filled = paper.fill(order.broker_order_id, fee="1.5", slippage="0.25")
+    assert filled.fee == Decimal("1.5")
+    assert filled.slippage == Decimal("0.25")

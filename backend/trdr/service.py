@@ -29,8 +29,10 @@ from trdr.sources.congress import CongressDisclosureSource
 from trdr.sources.edgar import SecSubmissionsSource
 from trdr.sources.form4 import Form4Source
 from trdr.store import ObservationStore
+from trdr.instruments import InstrumentRegistry
 from trdr.jobs import JobQueue
 from trdr.knowledge import KnowledgeStore
+from trdr.lease import ExecutorLease
 from trdr.marketdata import AlpacaDataClient, BarStore
 from trdr.migrations import apply_migrations
 from trdr.oms import OrderManager
@@ -51,8 +53,10 @@ class Runtime:
     worker: Worker
     oms: OrderManager
     reconciler: Reconciler
+    lease: ExecutorLease
 
     def tick(self, *, max_jobs: int = 50) -> dict[str, Any]:
+        self.lease.renew()
         scheduled = self.scheduler.tick()
         processed = self.worker.run_forever(
             max_jobs=max_jobs, stop_when_idle=True
@@ -70,6 +74,7 @@ class Runtime:
         return report
 
     def close(self) -> None:
+        self.lease.release()
         self.conn.close()
 
 
@@ -140,6 +145,7 @@ def build_runtime(
                 orders=sandbox_orders,
                 broker=sandbox_broker,
                 clock=clock,
+                registry=InstrumentRegistry(conn, clock),
             )
         )
     if data_client is not None:
@@ -173,6 +179,17 @@ def build_runtime(
         poll_seconds=float(os.getenv("TRDR_POLL_SECONDS", "1.0")),
         sleep=sleep,
     )
+    lease = ExecutorLease(
+        conn,
+        holder=f"{config.stage}-{os.getpid()}",
+        ttl_seconds=60,
+        clock=clock,
+    )
+    try:
+        lease.acquire()
+    except Exception:
+        conn.close()
+        raise
     return Runtime(
         config=config,
         conn=conn,
@@ -181,6 +198,7 @@ def build_runtime(
         worker=worker,
         oms=oms,
         reconciler=reconciler,
+        lease=lease,
     )
 
 

@@ -68,7 +68,7 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
         bindings = (_safe_digest(intent), _safe_digest(portfolio), _safe_digest(policy) if policy is not None else None, _reservation_digest(pending))
         identity = json.dumps([*bindings, now.isoformat(), reasons], separators=(',', ':'))
         mode = getattr(intent, 'mode', 'replay')
-        if mode not in ('replay', 'paper', 'live'):
+        if mode not in ('replay', 'paper', 'live', 'sim'):
             mode = 'replay'
         return RiskDecision(decision_id=str(uuid5(NAMESPACE_URL, identity)), intent_id=getattr(intent,'intent_id','invalid'),
                             approved=not reasons, reasons=tuple(reasons), evaluated_at=now, valid_until=until,

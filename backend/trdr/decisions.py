@@ -90,7 +90,7 @@ class TradeIntent(DecisionContract):
     thesis_version: Annotated[int, Field(ge=1)] = 1
     evidence_ids: tuple[Identifier, ...]
     holding_period_hours: Annotated[int, Field(ge=1)]
-    mode: Literal['replay', 'paper', 'live'] = 'replay'
+    mode: Literal['replay', 'paper', 'live', 'sim'] = 'replay'
 
     @model_validator(mode='after')
     def valid_times(self) -> Self:
@@ -154,7 +154,7 @@ class RiskPolicy(DecisionContract):
     policy_id: Identifier
     version: Annotated[int, Field(ge=1)]
     fixture: bool
-    mode: Literal['replay', 'paper', 'live']
+    mode: Literal['replay', 'paper', 'live', 'sim']
     allowed_instrument_ids: tuple[Identifier, ...]
     max_order_notional: PositiveAmount
     max_position_fraction: Fraction
@@ -203,7 +203,7 @@ class RiskDecision(DecisionContract):
     estimated_notional: Amount
     reservation_digest: Hash
     projected_cash: Amount | None = None
-    mode: Literal['replay', 'paper', 'live'] = 'replay'
+    mode: Literal['replay', 'paper', 'live', 'sim'] = 'replay'
 
 
 class IdeaCard(DecisionContract):

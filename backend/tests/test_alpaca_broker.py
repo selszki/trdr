@@ -84,6 +84,23 @@ def test_submit_sends_an_idempotent_order_and_maps_status():
     assert call["headers"]["APCA-API-SECRET-KEY"] == "secret"
 
 
+def test_short_order_uses_sell_side_and_position_intent():
+    client, fake = broker(FakeResponse(200, order_payload()))
+    order = client.submit(
+        OrderRequest(
+            client_order_id="s1",
+            instrument_id="AAPL",
+            symbol="AAPL",
+            side="short",
+            quantity=Decimal("2"),
+        )
+    )
+    body = fake.calls[0]["json"]
+    assert body["side"] == "sell"
+    assert body["position_intent"] == "sell_short"
+    assert order.status == "acknowledged"
+
+
 def test_duplicate_client_id_is_resolved_by_lookup():
     client, fake = broker(
         FakeResponse(422, {"message": "duplicate"}),

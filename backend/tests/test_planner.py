@@ -56,6 +56,7 @@ def plan(**overrides):
     values = dict(
         instrument=INSTRUMENT,
         as_of=NOW,
+        market_data_at=NOW - timedelta(minutes=15),
         reference_price=Decimal("100"),
         equity=Decimal("100000"),
         daily_volume=Decimal("1000000"),

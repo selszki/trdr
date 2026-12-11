@@ -98,6 +98,27 @@ class FakeReconciler:
         )
 
 
+def test_runtime_holds_and_releases_the_executor_lease(dsn):
+    runtime = build_runtime(
+        config(dsn),
+        clock=FixedClock(NOW),
+        broker=PaperBroker(lambda symbol: Decimal("100")),
+        sleep=lambda seconds: None,
+    )
+    try:
+        assert runtime.lease.holder.startswith("paper-")
+    finally:
+        runtime.close()
+
+    second = build_runtime(
+        config(dsn),
+        clock=FixedClock(NOW),
+        broker=PaperBroker(lambda symbol: Decimal("100")),
+        sleep=lambda seconds: None,
+    )
+    second.close()
+
+
 def test_startup_reconciles_cleanly(dsn):
     runtime = build_runtime(
         config(dsn),

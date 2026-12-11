@@ -618,7 +618,8 @@
           "enum": [
             "replay",
             "paper",
-            "live"
+            "live",
+            "sim"
           ],
           "title": "Mode",
           "type": "string"
@@ -836,7 +837,8 @@
           "enum": [
             "replay",
             "paper",
-            "live"
+            "live",
+            "sim"
           ],
           "title": "Mode",
           "type": "string"
@@ -985,7 +987,8 @@
           "enum": [
             "replay",
             "paper",
-            "live"
+            "live",
+            "sim"
           ],
           "title": "Mode",
           "type": "string"

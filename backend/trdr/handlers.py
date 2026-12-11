@@ -206,22 +206,22 @@ def make_sandbox_handlers(
     orders: Any,
     broker: Any,
     clock: Clock,
+    registry: Any | None = None,
 ) -> dict[str, Any]:
     """Handler for a scheduled, risk-gated sandbox run."""
 
+    if registry is None:
+        raise ValueError("sandbox handler requires an instrument registry")
+
     def sandbox_run_handler(job: Job) -> dict[str, Any]:
         payload = job.payload
-        for name in ("instrument_id", "symbol", "asset_class", "timeframe", "feed"):
+        for name in ("instrument_id", "timeframe", "feed"):
             if name not in payload:
                 raise ValueError(f"sandbox-run payload missing {name}")
-        instrument = Instrument(
-            instrument_id=str(payload["instrument_id"]),
-            symbol=str(payload["symbol"]),
-            asset_class=str(payload["asset_class"]),
-            sector=str(payload.get("sector", "unknown")),
-            active=True,
-            liquid=True,
-        )
+        record = registry.get(str(payload["instrument_id"]))
+        instrument = record.as_contract()
+        if not instrument.active or not instrument.liquid:
+            raise ValueError("sandbox instrument is not active and liquid")
         config = BacktestConfig(
             lookback=_positive_int(payload, "lookback", 20),
             entry_threshold=Decimal(str(payload.get("entry_threshold", "0.01"))),
