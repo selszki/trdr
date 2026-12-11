@@ -188,7 +188,7 @@ class RiskDecision(DecisionContract):
     estimated_notional: Amount
     reservation_digest: Hash
     projected_cash: Amount | None = None
-    mode: Literal['replay'] = 'replay'
+    mode: Literal['replay', 'paper', 'live'] = 'replay'
 
 
 class IdeaCard(DecisionContract):
@@ -228,7 +228,7 @@ class Fill(DecisionContract):
 class OrderEvent(DecisionContract):
     event_id: Identifier
     intent_id: Identifier
-    event_type: Literal['proposed', 'approved', 'denied', 'filled', 'expired', 'cancelled']
+    event_type: Literal['proposed', 'approved', 'denied', 'submitted', 'acknowledged', 'partially_filled', 'filled', 'cancelled', 'rejected', 'expired', 'unknown']
     occurred_at: AwareDatetime
     detail: Identifier
     fill: Fill | None = None

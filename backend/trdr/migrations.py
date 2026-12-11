@@ -152,6 +152,68 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 ON bars (instrument_id, timeframe, feed, market_at, ingested_at DESC)""",
         ),
     ),
+    (
+        5,
+        (
+            """CREATE TABLE orders (
+                order_id TEXT PRIMARY KEY,
+                client_order_id TEXT NOT NULL UNIQUE,
+                intent_id TEXT NOT NULL,
+                risk_decision_id TEXT NOT NULL,
+                instrument_id TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                side TEXT NOT NULL CHECK (side IN ('buy', 'sell')),
+                quantity NUMERIC NOT NULL CHECK (quantity > 0),
+                order_type TEXT NOT NULL,
+                time_in_force TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN (
+                    'proposed', 'submitted', 'acknowledged', 'partially_filled',
+                    'filled', 'cancelled', 'rejected', 'expired', 'unknown')),
+                broker_order_id TEXT,
+                filled_quantity NUMERIC NOT NULL DEFAULT 0 CHECK (filled_quantity >= 0),
+                average_price NUMERIC,
+                created_at TIMESTAMPTZ NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL,
+                CHECK (filled_quantity <= quantity)
+            )""",
+            "CREATE INDEX orders_open_idx ON orders (status, updated_at)",
+            "CREATE INDEX orders_broker_id_idx ON orders (broker_order_id)",
+            """CREATE TABLE order_events (
+                id BIGSERIAL PRIMARY KEY,
+                event_id TEXT NOT NULL UNIQUE,
+                order_id TEXT NOT NULL REFERENCES orders(order_id),
+                event_type TEXT NOT NULL CHECK (event_type IN (
+                    'proposed', 'approved', 'denied', 'submitted', 'acknowledged',
+                    'partially_filled', 'filled', 'cancelled', 'rejected', 'expired',
+                    'unknown')),
+                occurred_at TIMESTAMPTZ NOT NULL,
+                detail TEXT NOT NULL,
+                raw_payload_hash CHAR(64),
+                risk_decision_id TEXT
+            )""",
+            "CREATE INDEX order_events_order_idx ON order_events (order_id, id)",
+            """CREATE TABLE fills (
+                fill_id TEXT PRIMARY KEY,
+                order_id TEXT NOT NULL REFERENCES orders(order_id),
+                instrument_id TEXT NOT NULL,
+                side TEXT NOT NULL CHECK (side IN ('buy', 'sell')),
+                quantity NUMERIC NOT NULL CHECK (quantity > 0),
+                price NUMERIC NOT NULL CHECK (price > 0),
+                fee NUMERIC NOT NULL DEFAULT 0 CHECK (fee >= 0),
+                slippage NUMERIC NOT NULL DEFAULT 0 CHECK (slippage >= 0),
+                filled_at TIMESTAMPTZ NOT NULL
+            )""",
+            "CREATE INDEX fills_order_idx ON fills (order_id)",
+            """CREATE TABLE kill_switch_state (
+                id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+                engaged BOOLEAN NOT NULL DEFAULT FALSE,
+                reason TEXT,
+                actor TEXT,
+                updated_at TIMESTAMPTZ NOT NULL
+            )""",
+            "INSERT INTO kill_switch_state (id, engaged, updated_at) VALUES (1, FALSE, now())",
+        ),
+    ),
 )
 
 

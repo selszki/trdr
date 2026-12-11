@@ -1,0 +1,413 @@
+"""Order management: approved intent -> broker order -> durable journal.
+
+The OMS is the only component allowed to call a broker adapter. It refuses an
+intent unless a matching, unexpired approval is presented, derives a
+deterministic client order id so retries cannot duplicate an order, and records
+every state change in ``order_events``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, Sequence
+
+from psycopg import Connection
+
+from trdr.broker.base import BrokerAdapter, BrokerOrder, OrderRequest
+from trdr.clock import Clock, SystemClock
+from trdr.decisions import RiskDecision, TradeIntent, digest
+
+
+TERMINAL = frozenset({"filled", "cancelled", "rejected", "expired"})
+
+ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
+    "proposed": frozenset({"submitted", "acknowledged", "rejected", "unknown"}),
+    "submitted": frozenset(
+        {"acknowledged", "rejected", "partially_filled", "filled", "cancelled", "expired", "unknown"}
+    ),
+    "acknowledged": frozenset(
+        {"partially_filled", "filled", "cancelled", "rejected", "expired", "unknown"}
+    ),
+    "partially_filled": frozenset({"partially_filled", "filled", "cancelled", "expired", "unknown"}),
+    "unknown": frozenset(
+        {"submitted", "acknowledged", "partially_filled", "filled", "cancelled", "rejected", "expired"}
+    ),
+    "filled": frozenset(),
+    "cancelled": frozenset(),
+    "rejected": frozenset(),
+    "expired": frozenset(),
+}
+
+_ORDER_COLUMNS = (
+    "order_id, client_order_id, intent_id, risk_decision_id, instrument_id, symbol, "
+    "side, quantity, order_type, time_in_force, status, broker_order_id, "
+    "filled_quantity, average_price, created_at, updated_at"
+)
+
+
+class OmsError(RuntimeError):
+    """A fail-closed OMS refusal."""
+
+
+class KillSwitchEngaged(OmsError):
+    pass
+
+
+class InvalidTransition(OmsError):
+    pass
+
+
+class BrokerSubmissionError(OmsError):
+    pass
+
+
+@dataclass(frozen=True)
+class OrderRecord:
+    order_id: str
+    client_order_id: str
+    intent_id: str
+    risk_decision_id: str
+    instrument_id: str
+    symbol: str
+    side: str
+    quantity: Decimal
+    order_type: str
+    time_in_force: str
+    status: str
+    broker_order_id: str | None
+    filled_quantity: Decimal
+    average_price: Decimal | None
+    created_at: datetime
+    updated_at: datetime
+
+
+def client_order_id(intent: TradeIntent, decision: RiskDecision) -> str:
+    payload = f"{digest(intent)}:{decision.decision_id}"
+    return "trdr-" + hashlib.sha256(payload.encode()).hexdigest()[:32]
+
+
+class OrderManager:
+    def __init__(
+        self, conn: Connection, broker: BrokerAdapter, clock: Clock | None = None
+    ):
+        self.conn = conn
+        self.broker = broker
+        self.clock = clock or SystemClock()
+
+    def submit(
+        self, intent: TradeIntent, decision: RiskDecision, *, actor: str
+    ) -> OrderRecord:
+        now = self._now()
+        _validate_approval(intent, decision, now)
+        if self.kill_switch_engaged():
+            raise KillSwitchEngaged("kill switch is engaged")
+
+        client_id = client_order_id(intent, decision)
+        existing = self.by_client_order_id(client_id)
+        if existing is not None:
+            return existing
+
+        order_id = "order-" + client_id.removeprefix("trdr-")
+        self.conn.execute(
+            """INSERT INTO orders
+               (order_id, client_order_id, intent_id, risk_decision_id, instrument_id,
+                symbol, side, quantity, order_type, time_in_force, status,
+                broker_order_id, filled_quantity, average_price, created_at, updated_at)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'market', 'day', 'proposed',
+                       NULL, 0, NULL, %s, %s)""",
+            (
+                order_id,
+                client_id,
+                intent.intent_id,
+                decision.decision_id,
+                intent.instrument.instrument_id,
+                intent.instrument.symbol,
+                intent.side,
+                intent.quantity,
+                now,
+                now,
+            ),
+        )
+        self._event(order_id, "proposed", now, {"intent_id": intent.intent_id})
+        self._audit(actor, "order.proposed", order_id, {"intent_id": intent.intent_id})
+        # Persist the attempt before the external call so a crash cannot lose it.
+        self.conn.commit()
+
+        request = OrderRequest(
+            client_order_id=client_id,
+            instrument_id=intent.instrument.instrument_id,
+            symbol=intent.instrument.symbol,
+            side=intent.side,
+            quantity=intent.quantity,
+        )
+        try:
+            broker_order = self.broker.submit(request)
+        except Exception as exc:
+            self._set_status(
+                order_id,
+                "unknown",
+                detail={"broker_error": type(exc).__name__},
+                actor=actor,
+                now=self._now(),
+            )
+            self.conn.commit()
+            raise BrokerSubmissionError(order_id) from None
+
+        self._apply_broker_order(order_id, broker_order, actor=actor)
+        self.conn.commit()
+        return self.get(order_id)
+
+    def apply(self, broker_order: BrokerOrder, *, actor: str) -> OrderRecord:
+        row = self.conn.execute(
+            "SELECT order_id FROM orders WHERE broker_order_id = %s",
+            (broker_order.broker_order_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(broker_order.broker_order_id)
+        self._apply_broker_order(row[0], broker_order, actor=actor)
+        self.conn.commit()
+        return self.get(row[0])
+
+    def cancel(self, order_id: str, *, actor: str) -> OrderRecord:
+        order = self.get(order_id)
+        if order.status in TERMINAL:
+            raise InvalidTransition(f"cannot cancel a {order.status} order")
+        if order.broker_order_id is None:
+            raise OmsError("order has no broker order id")
+        broker_order = self.broker.cancel(order.broker_order_id)
+        self._apply_broker_order(order_id, broker_order, actor=actor)
+        self.conn.commit()
+        return self.get(order_id)
+
+    def get(self, order_id: str) -> OrderRecord:
+        row = self.conn.execute(
+            f"SELECT {_ORDER_COLUMNS} FROM orders WHERE order_id = %s", (order_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(order_id)
+        return OrderRecord(*row)
+
+    def by_client_order_id(self, client_order_id: str) -> OrderRecord | None:
+        row = self.conn.execute(
+            f"SELECT {_ORDER_COLUMNS} FROM orders WHERE client_order_id = %s",
+            (client_order_id,),
+        ).fetchone()
+        return OrderRecord(*row) if row is not None else None
+
+    def kill_switch_engaged(self) -> bool:
+        row = self.conn.execute(
+            "SELECT engaged FROM kill_switch_state WHERE id = 1"
+        ).fetchone()
+        if row is None:
+            return True
+        return bool(row[0])
+
+    def engage_kill_switch(self, *, reason: str, actor: str) -> None:
+        if not reason:
+            raise ValueError("reason is required")
+        self.conn.execute(
+            """UPDATE kill_switch_state
+               SET engaged = TRUE, reason = %s, actor = %s, updated_at = %s
+               WHERE id = 1""",
+            (reason, actor, self._now()),
+        )
+        self._audit(actor, "kill_switch.engaged", "kill-switch", {"reason": reason})
+        self.conn.commit()
+
+    def release_kill_switch(self, *, reason: str, actor: str) -> None:
+        if not reason:
+            raise ValueError("reason is required")
+        self.conn.execute(
+            """UPDATE kill_switch_state
+               SET engaged = FALSE, reason = %s, actor = %s, updated_at = %s
+               WHERE id = 1""",
+            (reason, actor, self._now()),
+        )
+        self._audit(actor, "kill_switch.released", "kill-switch", {"reason": reason})
+        self.conn.commit()
+
+    def _apply_broker_order(
+        self, order_id: str, broker_order: BrokerOrder, *, actor: str
+    ) -> None:
+        row = self.conn.execute(
+            """SELECT client_order_id, status FROM orders
+               WHERE order_id = %s
+               FOR UPDATE""",
+            (order_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(order_id)
+        client_id, current = row
+        if broker_order.client_order_id != client_id:
+            raise OmsError("broker order does not belong to this order")
+        new_status = broker_order.status
+        if new_status != current and new_status not in ALLOWED_TRANSITIONS.get(current, frozenset()):
+            raise InvalidTransition(f"{current} -> {new_status}")
+        if new_status == "filled" and (
+            broker_order.filled_quantity <= 0 or broker_order.average_price is None
+        ):
+            raise OmsError("filled broker order must carry quantity and price")
+        if new_status == "partially_filled" and broker_order.filled_quantity <= 0:
+            raise OmsError("partial fill must carry a filled quantity")
+
+        now = self._now()
+        self.conn.execute(
+            """UPDATE orders SET
+                   status = %s,
+                   broker_order_id = %s,
+                   filled_quantity = %s,
+                   average_price = %s,
+                   updated_at = %s
+               WHERE order_id = %s""",
+            (
+                new_status,
+                broker_order.broker_order_id,
+                broker_order.filled_quantity,
+                broker_order.average_price,
+                now,
+                order_id,
+            ),
+        )
+        self._event(
+            order_id,
+            new_status,
+            now,
+            {
+                "broker_order_id": broker_order.broker_order_id,
+                "filled_quantity": str(broker_order.filled_quantity),
+                "average_price": None
+                if broker_order.average_price is None
+                else str(broker_order.average_price),
+                "detail": broker_order.detail,
+            },
+            raw_payload_hash=broker_order.payload_hash or None,
+        )
+        self._audit(actor, f"order.{new_status}", order_id)
+
+        if new_status == "filled" and broker_order.average_price is not None:
+            fill_id = "fill-" + hashlib.sha256(
+                (
+                    broker_order.broker_order_id
+                    + ":"
+                    + str(broker_order.filled_quantity)
+                ).encode()
+            ).hexdigest()[:24]
+            instrument_id = self.conn.execute(
+                "SELECT instrument_id FROM orders WHERE order_id = %s", (order_id,)
+            ).fetchone()[0]
+            self.conn.execute(
+                """INSERT INTO fills
+                   (fill_id, order_id, instrument_id, side, quantity, price, fee,
+                    slippage, filled_at)
+                   SELECT %s, %s, %s, side, %s, %s, 0, 0, %s
+                   FROM orders WHERE order_id = %s
+                   ON CONFLICT (fill_id) DO NOTHING""",
+                (
+                    fill_id,
+                    order_id,
+                    instrument_id,
+                    broker_order.filled_quantity,
+                    broker_order.average_price,
+                    now,
+                    order_id,
+                ),
+            )
+
+    def _set_status(
+        self,
+        order_id: str,
+        new_status: str,
+        *,
+        detail: dict[str, Any],
+        actor: str,
+        now: datetime,
+    ) -> None:
+        row = self.conn.execute(
+            "SELECT status FROM orders WHERE order_id = %s FOR UPDATE", (order_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(order_id)
+        current = row[0]
+        if new_status != current and new_status not in ALLOWED_TRANSITIONS.get(current, frozenset()):
+            raise InvalidTransition(f"{current} -> {new_status}")
+        self.conn.execute(
+            "UPDATE orders SET status = %s, updated_at = %s WHERE order_id = %s",
+            (new_status, now, order_id),
+        )
+        self._event(order_id, new_status, now, detail)
+        self._audit(actor, f"order.{new_status}", order_id, detail)
+
+    def _event(
+        self,
+        order_id: str,
+        event_type: str,
+        occurred_at: datetime,
+        detail: dict[str, Any],
+        *,
+        raw_payload_hash: str | None = None,
+    ) -> None:
+        encoded = json.dumps(detail, sort_keys=True, separators=(",", ":"), default=str)
+        event_id = "evt-" + hashlib.sha256(
+            f"{order_id}:{event_type}:{occurred_at.isoformat()}:{encoded}".encode()
+        ).hexdigest()[:32]
+        self.conn.execute(
+            """INSERT INTO order_events
+               (event_id, order_id, event_type, occurred_at, detail, raw_payload_hash)
+               VALUES (%s, %s, %s, %s, %s, %s)
+               ON CONFLICT (event_id) DO NOTHING""",
+            (event_id, order_id, event_type, occurred_at, encoded, raw_payload_hash),
+        )
+
+    def _audit(
+        self,
+        actor: str,
+        action: str,
+        subject: str,
+        detail: dict[str, Any] | None = None,
+    ) -> None:
+        self.conn.execute(
+            """INSERT INTO audit_log (actor, action, subject, detail, created_at)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (
+                actor,
+                action,
+                subject,
+                json.dumps(detail or {}, sort_keys=True, separators=(",", ":"), default=str),
+                self._now(),
+            ),
+        )
+
+    def _now(self) -> datetime:
+        now = self.clock.now()
+        if not isinstance(now, datetime) or now.utcoffset() is None:
+            raise ValueError("clock.now() must be timezone-aware")
+        return now
+
+
+def _validate_approval(
+    intent: TradeIntent, decision: RiskDecision, now: datetime
+) -> None:
+    if not isinstance(intent, TradeIntent):
+        raise OmsError("intent must be a TradeIntent")
+    if not isinstance(decision, RiskDecision):
+        raise OmsError("decision must be a RiskDecision")
+    if intent.mode not in ("paper", "live"):
+        raise OmsError("intent mode must be paper or live")
+    if decision.mode != intent.mode:
+        raise OmsError("decision mode must match intent mode")
+    if not decision.approved or decision.reasons:
+        raise OmsError("risk decision is not an approval")
+    if decision.intent_id != intent.intent_id:
+        raise OmsError("risk decision does not belong to the intent")
+    if now >= decision.valid_until:
+        raise OmsError("approval has expired")
+    if now >= intent.expires_at:
+        raise OmsError("intent has expired")
+    if not intent.instrument.active or not intent.instrument.liquid or intent.instrument.leveraged:
+        raise OmsError("instrument is not eligible")
+    if decision.intent_digest != digest(intent):
+        raise OmsError("intent changed since approval")

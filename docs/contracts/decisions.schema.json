@@ -322,9 +322,14 @@
             "proposed",
             "approved",
             "denied",
+            "submitted",
+            "acknowledged",
+            "partially_filled",
             "filled",
+            "cancelled",
+            "rejected",
             "expired",
-            "cancelled"
+            "unknown"
           ],
           "title": "Event Type",
           "type": "string"
@@ -576,8 +581,12 @@
           "type": "string"
         },
         "mode": {
-          "const": "replay",
           "default": "replay",
+          "enum": [
+            "replay",
+            "paper",
+            "live"
+          ],
           "title": "Mode",
           "type": "string"
         },

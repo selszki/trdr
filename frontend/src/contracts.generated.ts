@@ -56,7 +56,7 @@ export type OrderEvent = {
   readonly schema_version?: 1;
   readonly event_id: string;
   readonly intent_id: string;
-  readonly event_type: "proposed" | "approved" | "denied" | "filled" | "expired" | "cancelled";
+  readonly event_type: "proposed" | "approved" | "denied" | "submitted" | "acknowledged" | "partially_filled" | "filled" | "cancelled" | "rejected" | "expired" | "unknown";
   readonly occurred_at: string;
   readonly detail: string;
   readonly fill?: Fill | null;
@@ -107,7 +107,7 @@ export type RiskDecision = {
   readonly estimated_notional: string;
   readonly reservation_digest: string;
   readonly projected_cash?: string | null;
-  readonly mode?: "replay";
+  readonly mode?: "replay" | "paper" | "live";
 }
 
 export type RiskPolicy = {
