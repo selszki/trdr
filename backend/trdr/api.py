@@ -15,7 +15,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from trdr.attribution import attribution_report
 from trdr.costs import cost_report
-from trdr.embedding import HashingEmbedder
+from trdr.embedding import embedder_from_env
 from trdr.jobs import JobQueue
 from trdr.knowledge import KnowledgeStore
 from trdr.knowledge_report import knowledge_report
@@ -467,7 +467,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             raise HTTPException(
                 status_code=422, detail="limit must be between 1 and 50"
             )
-        vector = HashingEmbedder().embed(q)
+        vector = embedder_from_env().embed(q)
         with psycopg.connect(database_dsn) as conn:
             rows = KnowledgeStore(conn).search_notes(vector, limit=limit)
         return {

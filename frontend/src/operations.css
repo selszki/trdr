@@ -140,6 +140,38 @@
   color: var(--muted);
   font-size: 11px;
   margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.ops-search {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.ops-search input {
+  flex: 1;
+  min-width: 0;
+  background: #08111c;
+  border: 1px solid var(--line);
+  color: var(--ice);
+  padding: 10px 12px;
+  font: 13px "Avenir Next", Avenir, sans-serif;
+}
+.ops-search input:focus {
+  outline: none;
+  border-color: var(--cyan);
+}
+.ops-search button {
+  border: 1px solid var(--line-bright);
+  background: var(--panel-2);
+  color: var(--cyan);
+  padding: 10px 16px;
+  font: 600 12px "Avenir Next", Avenir, sans-serif;
+}
+.ops-search button:disabled {
+  color: var(--muted);
+}
+.ops-search-results {
+  margin-top: 12px;
 }
 @media (max-width: 640px) {
   .ops-summary {

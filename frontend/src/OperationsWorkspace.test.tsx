@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { OperationsWorkspace } from './OperationsWorkspace'
 
 const order = {
@@ -73,6 +73,23 @@ const knowledgeReport = {
   latest_note_at: '2026-01-05T15:00:00Z',
 }
 
+const searchPayload = {
+  query: 'AAPL',
+  notes: [
+    {
+      note_id: 's1',
+      instrument_id: 'AAPL',
+      topic: 'Search hit',
+      label: 'fact',
+      body: 'Grounded demand signal',
+      evidence_ids: ['e1'],
+      payload_hash: 'b'.repeat(64),
+      available_at: '2026-01-05T15:00:00Z',
+      similarity: 0.98,
+    },
+  ],
+}
+
 function payloadFor(url: string) {
   if (url === '/healthz') return { status: 'ok', database: 'ok' }
   if (url === '/api/v1/status') {
@@ -84,6 +101,7 @@ function payloadFor(url: string) {
   if (url.startsWith('/api/v1/attribution')) return attribution
   if (url.startsWith('/api/v1/knowledge/notes')) return notes
   if (url === '/api/v1/knowledge/report') return knowledgeReport
+  if (url.startsWith('/api/v1/knowledge/search')) return searchPayload
   throw new Error('Unexpected URL ' + url)
 }
 
@@ -129,6 +147,29 @@ describe('operations workspace', () => {
 
     expect(screen.getByText('Knowledge notes')).toBeInTheDocument()
     expect(screen.getByText(/0 calibration rows/)).toBeInTheDocument()
+  })
+
+  it('searches the knowledge base', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input)
+        const payload = url.startsWith('/api/v1/knowledge/search')
+          ? searchPayload
+          : payloadFor(url)
+        return new Response(JSON.stringify(payload), { status: 200 })
+      }),
+    )
+    render(<OperationsWorkspace />)
+    await screen.findByText('AAPL demand')
+
+    fireEvent.change(screen.getByLabelText('Search knowledge'), {
+      target: { value: 'AAPL' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+    expect(await screen.findByText('Search hit')).toBeInTheDocument()
+    expect(screen.getByText('98% match')).toBeInTheDocument()
   })
 
   it('shows an actionable error when the API is unavailable', async () => {

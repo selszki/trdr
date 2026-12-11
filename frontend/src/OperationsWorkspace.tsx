@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import './operations.css'
 
 type Health = { status: string; database: string }
@@ -59,6 +59,7 @@ type KnowledgeSummary = {
   best_brier: string | null
   latest_note_at: string | null
 }
+type SearchNote = KnowledgeNote & { body: string; similarity: number }
 type Operations = {
   health: Health
   status: Status
@@ -169,6 +170,33 @@ function Badge({ ok, children }: { ok: boolean; children: string }) {
 export function OperationsWorkspace() {
   const [refresh, setRefresh] = useState(0)
   const { data, loading, error } = useOperations(refresh)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<SearchNote[]>([])
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState(false)
+
+  async function searchKnowledge(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = query.trim()
+    if (!value) return
+    setSearching(true)
+    setSearchError(false)
+    try {
+      const response = await fetch(
+        '/api/v1/knowledge/search?q=' +
+          encodeURIComponent(value) +
+          '&limit=10',
+      )
+      if (!response.ok) throw new Error('Search unavailable')
+      const body = (await response.json()) as { notes: SearchNote[] }
+      setResults(body.notes)
+    } catch {
+      setSearchError(true)
+      setResults([])
+    } finally {
+      setSearching(false)
+    }
+  }
 
   return (
     <div className="decision-workspace">
@@ -392,6 +420,34 @@ export function OperationsWorkspace() {
               <h2>Knowledge</h2>
               <span className="muted">{data.notes.length} recent notes</span>
             </div>
+            <form className="ops-search" onSubmit={searchKnowledge}>
+              <input
+                aria-label="Search knowledge"
+                placeholder="Search knowledge…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button type="submit" disabled={searching}>
+                {searching ? 'Searching…' : 'Search'}
+              </button>
+            </form>
+            {searchError && (
+              <p className="ops-empty">Knowledge search is unavailable.</p>
+            )}
+            {results.length > 0 && (
+              <ul className="ops-notes ops-search-results">
+                {results.map((note) => (
+                  <li key={note.note_id}>
+                    <div>
+                      <Badge ok={note.label === 'fact'}>{note.label}</Badge>
+                      <strong>{note.topic}</strong>
+                    </div>
+                    <time>{(note.similarity * 100).toFixed(0)}% match</time>
+                    <p>{note.body}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
             {data.notes.length === 0 ? (
               <p className="ops-empty">No knowledge notes recorded.</p>
             ) : (
