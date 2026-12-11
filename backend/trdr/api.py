@@ -118,6 +118,69 @@ def create_app(dsn: str | None = None) -> FastAPI:
         from trdr.demo_replay import run_demo
         return run_demo()
 
+    @api.get("/api/v1/orders")
+    def orders(limit: int = 100) -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        if not 1 <= limit <= 1000:
+            raise HTTPException(
+                status_code=422, detail="limit must be between 1 and 1000"
+            )
+        with psycopg.connect(database_dsn) as conn:
+            rows = conn.execute(
+                """SELECT order_id, client_order_id, instrument_id, symbol, side,
+                          quantity, status, filled_quantity, average_price,
+                          created_at, updated_at
+                   FROM orders ORDER BY created_at DESC LIMIT %s""",
+                (limit,),
+            ).fetchall()
+        return {
+            "orders": [
+                {
+                    "order_id": row[0],
+                    "client_order_id": row[1],
+                    "instrument_id": row[2],
+                    "symbol": row[3],
+                    "side": row[4],
+                    "quantity": str(row[5]),
+                    "status": row[6],
+                    "filled_quantity": str(row[7]),
+                    "average_price": None if row[8] is None else str(row[8]),
+                    "created_at": row[9].isoformat(),
+                    "updated_at": row[10].isoformat(),
+                }
+                for row in rows
+            ]
+        }
+
+    @api.get("/api/v1/incidents")
+    def incidents(limit: int = 100) -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        if not 1 <= limit <= 1000:
+            raise HTTPException(
+                status_code=422, detail="limit must be between 1 and 1000"
+            )
+        with psycopg.connect(database_dsn) as conn:
+            rows = conn.execute(
+                """SELECT incident_id, kind, severity, detail, created_at, resolved_at
+                   FROM incidents ORDER BY created_at DESC LIMIT %s""",
+                (limit,),
+            ).fetchall()
+        return {
+            "incidents": [
+                {
+                    "incident_id": row[0],
+                    "kind": row[1],
+                    "severity": row[2],
+                    "detail": row[3],
+                    "created_at": row[4].isoformat(),
+                    "resolved_at": None if row[5] is None else row[5].isoformat(),
+                }
+                for row in rows
+            ]
+        }
+
     @api.get("/api/v1/replay/evidence/{evidence_id}")
     def replay_evidence(evidence_id: str) -> dict:
         from trdr.demo_replay import demo_evidence

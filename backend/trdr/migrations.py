@@ -229,6 +229,68 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
                 WHERE resolved_at IS NULL""",
         ),
     ),
+    (
+        7,
+        (
+            """CREATE TABLE hypotheses (
+                hypothesis_id TEXT PRIMARY KEY,
+                statement TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'testing', 'supported', 'rejected', 'abandoned')),
+                created_at TIMESTAMPTZ NOT NULL
+            )""",
+            """CREATE TABLE experiments (
+                experiment_id TEXT PRIMARY KEY,
+                hypothesis_id TEXT NOT NULL REFERENCES hypotheses(hypothesis_id),
+                status TEXT NOT NULL DEFAULT 'proposed'
+                    CHECK (status IN ('proposed', 'running', 'succeeded', 'failed', 'rejected')),
+                code_hash CHAR(64),
+                parameter_hash CHAR(64),
+                prompt_hash CHAR(64),
+                data_slice JSONB NOT NULL DEFAULT '{}'::jsonb,
+                cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+                created_at TIMESTAMPTZ NOT NULL,
+                finished_at TIMESTAMPTZ
+            )""",
+            """CREATE TABLE experiment_results (
+                id BIGSERIAL PRIMARY KEY,
+                experiment_id TEXT NOT NULL REFERENCES experiments(experiment_id),
+                metric TEXT NOT NULL,
+                value NUMERIC NOT NULL,
+                sample_size INTEGER CHECK (sample_size IS NULL OR sample_size >= 0),
+                verdict TEXT,
+                created_at TIMESTAMPTZ NOT NULL
+            )""",
+            """CREATE TABLE knowledge_notes (
+                note_id TEXT PRIMARY KEY,
+                instrument_id TEXT,
+                topic TEXT NOT NULL,
+                body TEXT NOT NULL,
+                label TEXT NOT NULL CHECK (label IN ('fact', 'estimate', 'hypothesis')),
+                evidence_ids TEXT[] NOT NULL DEFAULT '{}',
+                model_id TEXT,
+                prompt_version TEXT,
+                embedding vector,
+                payload_hash CHAR(64) NOT NULL,
+                superseded_by TEXT,
+                available_at TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL
+            )""",
+            """CREATE INDEX knowledge_notes_as_of_idx
+                ON knowledge_notes (instrument_id, available_at)""",
+            """CREATE TABLE signal_calibration (
+                signal_id TEXT NOT NULL,
+                model_id TEXT,
+                prompt_version TEXT,
+                horizon TEXT NOT NULL,
+                sample_size INTEGER NOT NULL CHECK (sample_size >= 0),
+                brier_score NUMERIC,
+                hit_rate NUMERIC,
+                updated_at TIMESTAMPTZ NOT NULL,
+                PRIMARY KEY (signal_id, model_id, prompt_version, horizon)
+            )""",
+        ),
+    ),
 )
 
 
