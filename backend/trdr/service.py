@@ -20,6 +20,8 @@ from trdr.clock import Clock, SystemClock
 from trdr.config import RuntimeConfig, load_config
 from trdr.handlers import (
     make_altdata_handlers,
+    make_control_handlers,
+    make_decision_handlers,
     make_market_data_handlers,
     make_operations_handlers,
     make_sandbox_handlers,
@@ -36,6 +38,8 @@ from trdr.lease import ExecutorLease
 from trdr.marketdata import AlpacaDataClient, BarStore
 from trdr.migrations import apply_migrations
 from trdr.oms import OrderManager
+from trdr.pipeline import DecisionPipeline
+from trdr.policy import load_policy
 from trdr.reconcile import Reconciler
 from trdr.scheduler import Schedule, Scheduler
 from trdr.worker import Worker
@@ -110,6 +114,7 @@ def build_runtime(
     oms = OrderManager(conn, broker, clock)
     reconciler = Reconciler(oms, broker, alerter)
     handlers = make_operations_handlers(reconciler)
+    handlers.update(make_control_handlers(oms))
     handlers.update(
         make_altdata_handlers(
             store=ObservationStore(conn),
@@ -151,6 +156,34 @@ def build_runtime(
     if data_client is not None:
         handlers.update(
             make_market_data_handlers(data_client, BarStore(conn), clock)
+        )
+
+    policy_file = os.getenv("TRDR_POLICY_FILE")
+    if policy_file:
+        risk_policy = load_policy(policy_file)
+        if risk_policy.mode == "sim":
+            decision_orders = OrderManager(
+                conn,
+                PaperBroker(_unconfigured_paper_price),
+                clock,
+                origin="sandbox",
+            )
+        else:
+            if risk_policy.mode != config.stage:
+                raise ValueError(
+                    "risk policy mode does not match the runtime stage"
+                )
+            decision_orders = oms
+        handlers.update(
+            make_decision_handlers(
+                DecisionPipeline(
+                    ObservationStore(conn),
+                    InstrumentRegistry(conn, clock),
+                    decision_orders,
+                    risk_policy,
+                    clock,
+                )
+            )
         )
 
     queue = JobQueue(conn, clock)

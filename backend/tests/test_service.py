@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -10,6 +11,7 @@ from trdr.clock import FixedClock
 from trdr.config import LIVE_BASE_URL, PAPER_BASE_URL, RuntimeConfig
 from trdr.migrations import apply_migrations
 from trdr.reconcile import ReconciliationReport
+from trdr.sandbox import sandbox_policy
 from trdr.service import build_runtime, serve
 
 
@@ -96,6 +98,24 @@ class FakeReconciler:
             incident_id=None,
             paused=bool(self.drift),
         )
+
+
+def test_policy_file_registers_the_decision_handler(dsn, tmp_path, monkeypatch):
+    policy = sandbox_policy("AAPL").model_copy(update={"mode": "paper"})
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(policy.model_dump(mode="json")))
+    monkeypatch.setenv("TRDR_POLICY_FILE", str(path))
+
+    runtime = build_runtime(
+        config(dsn),
+        clock=FixedClock(NOW),
+        broker=PaperBroker(lambda symbol: Decimal("100")),
+        sleep=lambda seconds: None,
+    )
+    try:
+        assert "proposal-decide" in runtime.worker.handlers
+    finally:
+        runtime.close()
 
 
 def test_runtime_holds_and_releases_the_executor_lease(dsn):

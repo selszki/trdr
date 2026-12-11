@@ -8,7 +8,9 @@ from typing import Any
 
 from trdr.backtest import BacktestConfig
 from trdr.clock import Clock
-from trdr.decisions import Instrument
+from trdr.decisions import Instrument, PortfolioSnapshot
+from trdr.llm import proposal_from_payload
+from trdr.planner import plan_from_payload
 from trdr.ingest.observations import ingest_normalized_rows
 from trdr.jobs import Job
 from trdr.marketdata import AlpacaDataClient, BarStore, ingest_bars
@@ -272,6 +274,74 @@ def make_sandbox_handlers(
         }
 
     return {"sandbox-run": sandbox_run_handler}
+
+
+def make_control_handlers(oms: Any) -> dict[str, Any]:
+    """Owner control jobs handled by the executor (not the API process)."""
+
+    def kill_switch_handler(job: Job) -> dict[str, Any]:
+        payload = job.payload
+        action = str(payload.get("action", "")).strip()
+        reason = str(payload.get("reason", "")).strip()
+        if action == "engage":
+            cancelled = oms.engage_kill_switch(
+                reason=reason, actor=f"worker:{job.run_id}"
+            )
+            return {"engaged": True, "cancelled": cancelled}
+        if action == "release":
+            oms.release_kill_switch(
+                reason=reason, actor=f"worker:{job.run_id}"
+            )
+            return {"engaged": False, "cancelled": 0}
+        raise ValueError("action must be engage or release")
+
+    return {"kill-switch": kill_switch_handler}
+
+
+def make_decision_handlers(pipeline: Any) -> dict[str, Any]:
+    """Handler for the verified proposal -> risk -> OMS path."""
+
+    def proposal_decide_handler(job: Job) -> dict[str, Any]:
+        payload = job.payload
+        for name in ("proposal", "instrument", "plan", "portfolio"):
+            if name not in payload:
+                raise ValueError(f"proposal-decide payload missing {name}")
+        instrument = Instrument.model_validate(payload["instrument"])
+        proposal = proposal_from_payload(payload["proposal"])
+        plan = plan_from_payload(payload["plan"], instrument=instrument)
+        portfolio = _portfolio_from_payload(payload["portfolio"])
+        outcome = pipeline.decide(
+            proposal, plan, portfolio, actor=f"worker:{job.run_id}"
+        )
+        return {
+            "proposal_id": outcome.proposal_id,
+            "verified": outcome.verified,
+            "approved": outcome.approved,
+            "reasons": list(outcome.reasons),
+            "intent_id": outcome.intent_id,
+            "order_id": outcome.order_id,
+            "order_status": outcome.order_status,
+        }
+
+    return {"proposal-decide": proposal_decide_handler}
+
+
+def _portfolio_from_payload(payload: dict[str, Any]) -> PortfolioSnapshot:
+    data = dict(payload)
+    data["as_of"] = _parse_time(data["as_of"], "portfolio.as_of")
+    data["positions"] = tuple(
+        {
+            **position,
+            "instrument": Instrument.model_validate(position["instrument"]),
+        }
+        for position in data.get("positions", [])
+    )
+    if "order_times" in data:
+        data["order_times"] = tuple(
+            _parse_time(value, "portfolio.order_times")
+            for value in data["order_times"]
+        )
+    return PortfolioSnapshot.model_validate(data)
 
 
 def _positive_int(payload: dict[str, Any], name: str, default: int) -> int:

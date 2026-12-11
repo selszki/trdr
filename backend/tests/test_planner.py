@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from trdr.decisions import Instrument
-from trdr.planner import EntryPlan, PlanRejected, plan_entry
+from trdr.planner import EntryPlan, PlanRejected, plan_entry, plan_from_payload
 from trdr.verify import Claim, EvidenceRecord, Proposal, VerificationMesh
 
 
@@ -131,6 +131,31 @@ def test_zero_quantity_is_rejected():
             proposal_value,
             report_for(proposal_value),
             plan(reference_price=Decimal("1000000")),
+        )
+
+
+def test_plan_from_payload_parses_jsonish_values():
+    payload = {
+        "as_of": NOW.isoformat(),
+        "market_data_at": (NOW - timedelta(minutes=15)).isoformat(),
+        "reference_price": "100",
+        "equity": "100000",
+        "daily_volume": "1000000",
+        "spread_bps": "5",
+        "risk_fraction": "0.01",
+        "stop_distance_fraction": "0.05",
+        "max_position_fraction": "0.5",
+    }
+    plan = plan_from_payload(payload, instrument=INSTRUMENT)
+    assert plan.reference_price == Decimal("100")
+    assert plan.as_of == NOW
+    assert plan.market_data_at == NOW - timedelta(minutes=15)
+
+    with pytest.raises(ValueError, match="missing"):
+        plan_from_payload({}, instrument=INSTRUMENT)
+    with pytest.raises(ValueError, match="timezone"):
+        plan_from_payload(
+            payload | {"as_of": "2026-01-05T15:00:00"}, instrument=INSTRUMENT
         )
 
 

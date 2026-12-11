@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from importlib.resources import files
@@ -13,6 +14,7 @@ from pydantic import AwareDatetime
 
 from trdr.attribution import attribution_report
 from trdr.costs import cost_report
+from trdr.jobs import JobQueue
 from trdr.knowledge_report import knowledge_report
 from trdr.observability import configure_logging, new_request_id
 from trdr.store import ObservationStore
@@ -68,6 +70,36 @@ def create_app(dsn: str | None = None) -> FastAPI:
                 status_code=503, detail="database unavailable"
             ) from None
         return {"status": "ok", "database": "ok"}
+
+    owner_token = os.getenv("TRDR_OWNER_TOKEN")
+
+    @api.post("/api/v1/kill-switch")
+    def kill_switch(payload: dict, request: Request) -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        if not owner_token:
+            raise HTTPException(
+                status_code=503, detail="Owner token is not configured"
+            )
+        supplied = request.headers.get("X-TRDR-Owner-Token", "")
+        if not secrets.compare_digest(supplied, owner_token):
+            raise HTTPException(status_code=401, detail="Invalid owner token")
+        action = str(payload.get("action", "")).strip()
+        reason = str(payload.get("reason", "")).strip()
+        if action not in ("engage", "release") or not reason:
+            raise HTTPException(
+                status_code=422,
+                detail="action must be engage or release and reason is required",
+            )
+        with psycopg.connect(database_dsn) as conn:
+            queue = JobQueue(conn)
+            job_id = queue.enqueue(
+                "kill-switch",
+                {"action": action, "reason": reason},
+                actor="owner:api",
+            )
+            conn.commit()
+        return {"job_id": job_id, "action": action}
 
     @api.get("/api/v1/overview")
     def overview(as_of: AwareDatetime | None = None) -> dict:

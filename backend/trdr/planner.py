@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from typing import Any
 
 from trdr.decisions import Instrument, TradeIntent
 from trdr.sizing import risk_based_quantity
@@ -51,6 +52,84 @@ class EntryPlan:
     thesis_version: int = 1
     entry_window_minutes: int = 5
     market_data_at: datetime | None = None
+
+
+def plan_from_payload(
+    payload: dict[str, Any], *, instrument: Instrument
+) -> EntryPlan:
+    required = (
+        "as_of",
+        "market_data_at",
+        "reference_price",
+        "equity",
+        "daily_volume",
+        "spread_bps",
+        "risk_fraction",
+        "stop_distance_fraction",
+        "max_position_fraction",
+    )
+    missing = [name for name in required if name not in payload]
+    if missing:
+        raise ValueError(f"plan missing {', '.join(missing)}")
+
+    def moment(name: str) -> datetime:
+        value = payload[name]
+        if isinstance(value, datetime):
+            parsed = value
+        elif isinstance(value, str):
+            normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+            try:
+                parsed = datetime.fromisoformat(normalized)
+            except ValueError:
+                raise ValueError(f"{name} must be ISO 8601") from None
+        else:
+            raise ValueError(f"{name} must be a datetime")
+        if parsed.utcoffset() is None:
+            raise ValueError(f"{name} must be timezone-aware")
+        return parsed
+
+    def decimal(name: str, default: Decimal | None = None) -> Decimal:
+        if name not in payload or payload[name] in (None, ""):
+            if default is None:
+                raise ValueError(f"{name} is required")
+            return default
+        try:
+            value = Decimal(str(payload[name]))
+        except (InvalidOperation, ValueError):
+            raise ValueError(f"{name} must be a decimal") from None
+        if not value.is_finite():
+            raise ValueError(f"{name} must be finite")
+        return value
+
+    def integer(name: str, default: int) -> int:
+        try:
+            return int(payload.get(name, default))
+        except (TypeError, ValueError):
+            raise ValueError(f"{name} must be an integer") from None
+
+    return EntryPlan(
+        instrument=instrument,
+        as_of=moment("as_of"),
+        market_data_at=moment("market_data_at"),
+        reference_price=decimal("reference_price"),
+        equity=decimal("equity"),
+        daily_volume=decimal("daily_volume"),
+        spread_bps=decimal("spread_bps"),
+        risk_fraction=decimal("risk_fraction"),
+        stop_distance_fraction=decimal("stop_distance_fraction"),
+        max_position_fraction=decimal("max_position_fraction"),
+        lot_size=decimal("lot_size", Decimal("1")),
+        estimated_cost=decimal("estimated_cost", Decimal("0")),
+        mode=str(payload.get("mode", "paper")),
+        horizon=str(payload.get("horizon", "position")),
+        side=str(payload.get("side", "buy")),
+        leverage=decimal("leverage", Decimal("1")),
+        feed=str(payload.get("feed", "SIP")),
+        strategy_id=str(payload.get("strategy_id", "verified-research")),
+        strategy_version=integer("strategy_version", 1),
+        thesis_version=integer("thesis_version", 1),
+        entry_window_minutes=integer("entry_window_minutes", 5),
+    )
 
 
 def plan_entry(

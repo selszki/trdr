@@ -324,6 +324,47 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "INSERT INTO executor_lease (id, updated_at) VALUES (1, now())",
         ),
     ),
+    (
+        11,
+        (
+            """CREATE TABLE trade_intents (
+                intent_id TEXT PRIMARY KEY,
+                schema_version SMALLINT NOT NULL,
+                intent JSONB NOT NULL,
+                digest CHAR(64) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL
+            )""",
+            """CREATE TABLE risk_decisions (
+                decision_id TEXT PRIMARY KEY,
+                intent_id TEXT NOT NULL,
+                approved BOOLEAN NOT NULL,
+                reasons TEXT[] NOT NULL DEFAULT '{}',
+                mode TEXT NOT NULL,
+                decision JSONB NOT NULL,
+                digest CHAR(64) NOT NULL,
+                evaluated_at TIMESTAMPTZ NOT NULL
+            )""",
+            """CREATE INDEX risk_decisions_intent_idx
+                ON risk_decisions (intent_id, evaluated_at DESC)""",
+            """CREATE TABLE portfolio_snapshots (
+                snapshot_id TEXT PRIMARY KEY,
+                as_of TIMESTAMPTZ NOT NULL,
+                equity NUMERIC NOT NULL,
+                cash NUMERIC NOT NULL,
+                snapshot JSONB NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL
+            )""",
+            """CREATE TABLE positions (
+                snapshot_id TEXT NOT NULL REFERENCES portfolio_snapshots(snapshot_id),
+                instrument_id TEXT NOT NULL,
+                quantity NUMERIC NOT NULL,
+                market_price NUMERIC NOT NULL,
+                cost_basis NUMERIC NOT NULL,
+                side TEXT NOT NULL DEFAULT 'long',
+                PRIMARY KEY (snapshot_id, instrument_id)
+            )""",
+        ),
+    ),
 )
 
 

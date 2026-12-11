@@ -19,6 +19,7 @@ def ops_dsn():
     assert "trdr_test" in dsn, "integration tests require the dedicated trdr_test database"
     with psycopg.connect(dsn) as conn:
         apply_migrations(conn)
+        conn.execute("DELETE FROM jobs")
         conn.execute("DELETE FROM fills")
         conn.execute("DELETE FROM order_events")
         conn.execute("DELETE FROM orders")
@@ -143,6 +144,55 @@ def test_knowledge_notes_endpoint_exposes_hashed_provenance(ops_dsn):
     assert note["topic"] == "AAPL demand"
     assert note["evidence_ids"] == ["e1"]
     assert len(note["payload_hash"]) == 64
+
+
+def test_kill_switch_requires_the_owner_token(ops_dsn, monkeypatch):
+    monkeypatch.setenv("TRDR_OWNER_TOKEN", "secret")
+    client = TestClient(create_app(ops_dsn))
+
+    denied = client.post(
+        "/api/v1/kill-switch",
+        json={"action": "engage", "reason": "incident"},
+        headers={"X-TRDR-Owner-Token": "wrong"},
+    )
+    assert denied.status_code == 401
+
+    accepted = client.post(
+        "/api/v1/kill-switch",
+        json={"action": "engage", "reason": "incident"},
+        headers={"X-TRDR-Owner-Token": "secret"},
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["action"] == "engage"
+
+    with psycopg.connect(ops_dsn) as conn:
+        job = conn.execute(
+            "SELECT job_type, payload FROM jobs ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    assert job[0] == "kill-switch"
+    assert job[1] == {"action": "engage", "reason": "incident"}
+
+
+def test_kill_switch_validates_the_request(ops_dsn, monkeypatch):
+    monkeypatch.setenv("TRDR_OWNER_TOKEN", "secret")
+    client = TestClient(create_app(ops_dsn))
+    response = client.post(
+        "/api/v1/kill-switch",
+        json={"action": "engage"},
+        headers={"X-TRDR-Owner-Token": "secret"},
+    )
+    assert response.status_code == 422
+
+
+def test_kill_switch_fails_closed_without_a_configured_token(ops_dsn, monkeypatch):
+    monkeypatch.delenv("TRDR_OWNER_TOKEN", raising=False)
+    client = TestClient(create_app(ops_dsn))
+    response = client.post(
+        "/api/v1/kill-switch",
+        json={"action": "engage", "reason": "incident"},
+        headers={"X-TRDR-Owner-Token": "anything"},
+    )
+    assert response.status_code == 503
 
 
 def test_knowledge_report_endpoint_summarizes_the_base(ops_dsn):
