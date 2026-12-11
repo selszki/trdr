@@ -1,10 +1,23 @@
 # trdr — Local research and decisions
 
-trdr is a local web app for sourced company/macro research, a three-sleeve synthetic replay, a shared portfolio/risk view and the owner's 16-company long-term watchlist. Broker execution is disabled. The default replay is invented demonstration data; it does not evaluate the actual watched companies or establish investment returns.
+trdr is a local research and paper-execution system: sourced company and macro
+research, a three-sleeve deterministic replay, a paper OMS with reconciliation,
+a deterministic verification mesh for research proposals, a sandbox knowledge
+loop, and the owner's long-term watchlist. Live execution is disabled unless
+explicitly enabled with separate credentials and a passed gate. The default
+replay is invented demonstration data; it does not evaluate the actual watched
+companies or establish investment returns.
+
+Current status and known gaps: [system review](docs/SYSTEM_REVIEW.md). Live
+enablement checklist: [live gate](docs/LIVE_GATE.md). Adapter status:
+[adapter integration](docs/ADAPTER_INTEGRATION.md).
 
 Use **Research** to inspect point-in-time observations, **Decisions** for fundamental/tactical/protection cards and their exact cash/risk/outcome trail, and **Watchlist** to inspect unresolved company watches. Read the [M2 status](docs/M2_STATUS.md), [repository reuse plan](docs/REPO_INTEGRATION_PLAN.md) and [next handoff](docs/M3_HANDOFF.md). All 23 shared GitHub repositories are reviewed in that plan; no external repository runtime is integrated yet.
 
-Specifications live in [`docs/specs/`](docs/specs/). The API is read-only. Live SEC/FRED fetches remain optional; normal startup, tests and replay make no provider/model/broker calls.
+Specifications live in [`docs/specs/`](docs/specs/). The API is read-only
+except the authenticated owner kill-switch route, which enqueues a durable
+control job. Live SEC/FRED fetches remain optional; normal startup, tests and
+replay make no provider/model/broker calls.
 
 ## Requirements
 

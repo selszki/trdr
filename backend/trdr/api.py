@@ -11,11 +11,13 @@ from importlib.resources import files
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from trdr.attribution import attribution_report
 from trdr.costs import cost_report
+from trdr.embedding import HashingEmbedder
 from trdr.jobs import JobQueue
+from trdr.knowledge import KnowledgeStore
 from trdr.knowledge_report import knowledge_report
 from trdr.observability import configure_logging, new_request_id
 from trdr.store import ObservationStore
@@ -120,6 +122,71 @@ class KillSwitchResponse(BaseModel):
     action: str
 
 
+class ObservationModel(BaseModel):
+    schema_version: int
+    metric: str
+    value: str
+    unit: str
+    period_end: str
+    available_at: str
+    published_at: str | None
+    source_url: str
+    label: str
+    provider: str
+    source_id: str
+    payload_hash: str
+    metadata: dict[str, str]
+
+
+class OverviewSeries(BaseModel):
+    symbol: str | None = None
+    series_id: str | None = None
+    name: str
+    observations: list[ObservationModel]
+
+
+class OverviewResponse(BaseModel):
+    as_of: str
+    demo: bool
+    company: OverviewSeries
+    macro: OverviewSeries
+
+
+class WatchlistCompany(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    name: str
+    identity_status: str
+    instrument_id: str | None
+    research_notes: list[Any]
+    unresolved_questions: list[str]
+
+
+class WatchlistResponse(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    watch_only: bool
+    companies: list[WatchlistCompany]
+
+
+class KnowledgeSearchNoteModel(BaseModel):
+    note_id: str
+    instrument_id: str | None
+    topic: str
+    label: str
+    body: str
+    evidence_ids: list[str]
+    payload_hash: str
+    available_at: str
+    similarity: float
+
+
+class KnowledgeSearchResponse(BaseModel):
+    query: str
+    notes: list[KnowledgeSearchNoteModel]
+
+
 def create_app(dsn: str | None = None) -> FastAPI:
     if os.getenv("TRDR_LOG_JSON") == "1":
         configure_logging()
@@ -198,7 +265,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             conn.commit()
         return {"job_id": job_id, "action": action}
 
-    @api.get("/api/v1/overview")
+    @api.get("/api/v1/overview", response_model=OverviewResponse)
     def overview(as_of: AwareDatetime | None = None) -> dict:
         if not database_dsn:
             raise HTTPException(status_code=503, detail="Database not configured")
@@ -241,7 +308,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             "retrieved_at": snapshot.retrieved_at.isoformat(),
         }
 
-    @api.get("/api/v1/watchlist")
+    @api.get("/api/v1/watchlist", response_model=WatchlistResponse)
     def watchlist() -> dict:
         return json.loads(files("trdr").joinpath("watchlist.json").read_text())
 
@@ -386,6 +453,32 @@ def create_app(dsn: str | None = None) -> FastAPI:
             "latest_note_at": None
             if report.latest_note_at is None
             else report.latest_note_at.isoformat(),
+        }
+
+    @api.get(
+        "/api/v1/knowledge/search", response_model=KnowledgeSearchResponse
+    )
+    def knowledge_search(q: str, limit: int = 10) -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        if not q.strip():
+            raise HTTPException(status_code=422, detail="q must be non-empty")
+        if not 1 <= limit <= 50:
+            raise HTTPException(
+                status_code=422, detail="limit must be between 1 and 50"
+            )
+        vector = HashingEmbedder().embed(q)
+        with psycopg.connect(database_dsn) as conn:
+            rows = KnowledgeStore(conn).search_notes(vector, limit=limit)
+        return {
+            "query": q,
+            "notes": [
+                {
+                    **row,
+                    "available_at": row["available_at"].isoformat(),
+                }
+                for row in rows
+            ],
         }
 
     @api.get("/api/v1/orders", response_model=OrdersResponse)

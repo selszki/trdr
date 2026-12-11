@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from trdr.api import create_app
+from trdr.embedding import HashingEmbedder
 from trdr.migrations import apply_migrations
 
 
@@ -50,13 +51,16 @@ def ops_dsn():
                VALUES ('f1', 'o1', 'AAPL', 'buy', 2, 100, 0.5, 0.25, %s)""",
             (NOW,),
         )
+        vector = "[" + ",".join(
+            repr(value) for value in HashingEmbedder().embed("AAPL demand")
+        ) + "]"
         conn.execute(
             """INSERT INTO knowledge_notes
                (note_id, instrument_id, topic, body, label, evidence_ids,
-                payload_hash, available_at, created_at)
+                payload_hash, embedding, available_at, created_at)
                VALUES ('n1', 'AAPL', 'AAPL demand', 'Body', 'fact',
-                       ARRAY['e1']::text[], %s, %s, %s)""",
-            ("a" * 64, NOW, NOW),
+                       ARRAY['e1']::text[], %s, %s::vector, %s, %s)""",
+            ("a" * 64, vector, NOW, NOW),
         )
         conn.commit()
     return dsn
@@ -195,6 +199,32 @@ def test_kill_switch_fails_closed_without_a_configured_token(ops_dsn, monkeypatc
     assert response.status_code == 503
 
 
+def test_knowledge_search_uses_the_offline_embedder(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    response = client.get(
+        "/api/v1/knowledge/search", params={"q": "AAPL demand"}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["query"] == "AAPL demand"
+    assert body["notes"][0]["note_id"] == "n1"
+    assert body["notes"][0]["similarity"] > 0.9
+
+
+def test_knowledge_search_validates_input(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    assert (
+        client.get("/api/v1/knowledge/search", params={"q": ""}).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            "/api/v1/knowledge/search", params={"q": "x", "limit": 0}
+        ).status_code
+        == 422
+    )
+
+
 def test_knowledge_report_endpoint_summarizes_the_base(ops_dsn):
     client = TestClient(create_app(ops_dsn))
     response = client.get("/api/v1/knowledge/report")
@@ -222,3 +252,4 @@ def test_operational_routes_require_a_database(monkeypatch):
     assert client.get("/api/v1/attribution").status_code == 503
     assert client.get("/api/v1/knowledge/notes").status_code == 503
     assert client.get("/api/v1/knowledge/report").status_code == 503
+    assert client.get("/api/v1/knowledge/search", params={"q": "x"}).status_code == 503
