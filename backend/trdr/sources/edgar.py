@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
+from urllib.parse import quote_plus
 
 from trdr.sources._common import (
     JsonTransport,
@@ -84,6 +86,130 @@ def normalize_submissions(
             }
         )
     return rows
+
+
+@dataclass(frozen=True)
+class FilingRef:
+    accession: str
+    url: str
+    filed_date: date
+    form: str
+
+
+def discover_filings(
+    payload: dict[str, Any],
+    *,
+    cik: int | str,
+    forms: tuple[str, ...] | None = None,
+    limit: int = 50,
+) -> list[FilingRef]:
+    """Discover recent filings of any form from the submissions index."""
+
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    rows = normalize_submissions(payload, cik=cik, forms=forms)
+    return [
+        FilingRef(
+            accession=row["metadata"]["accession"],
+            url=row["source_url"],
+            filed_date=date.fromisoformat(row["metadata"]["filing_date"]),
+            form=row["metadata"]["form"],
+        )
+        for row in rows[:limit]
+    ]
+
+
+def normalize_full_text_search(
+    payload: dict[str, Any], *, query: str
+) -> list[dict[str, Any]]:
+    """Normalize EDGAR full-text-search hits into filing-hit observations."""
+
+    if not query.strip():
+        raise ValueError("query must be non-empty")
+    try:
+        hits = payload["hits"]["hits"]
+    except (KeyError, TypeError):
+        raise ValueError("full-text payload missing hits.hits") from None
+    if not isinstance(hits, list):
+        raise ValueError("full-text hits must be an array")
+    snapshot_hash = payload_hash(payload)
+    search_url = f"https://efts.sec.gov/LATEST/search-index?q={quote_plus(query)}"
+
+    rows: list[dict[str, Any]] = []
+    for hit in hits:
+        if not isinstance(hit, dict):
+            raise ValueError("full-text hit must be an object")
+        source = hit.get("_source") or {}
+        if not isinstance(source, dict):
+            raise ValueError("full-text hit source must be an object")
+        filed = source.get("file_date") or hit.get("file_date")
+        if not filed:
+            raise ValueError("full-text hit missing file_date")
+        try:
+            filed_date = date.fromisoformat(str(filed))
+        except ValueError:
+            raise ValueError("full-text file_date must be ISO") from None
+        accession = str(source.get("adsh") or hit.get("_id") or "unknown")
+        names = source.get("display_names") or []
+        metadata = {
+            "query": query,
+            "accession": accession,
+            "form": str(source.get("form") or source.get("file_type") or "unknown"),
+            "display_names": "; ".join(str(name) for name in names),
+        }
+        ciks = source.get("ciks") or []
+        if ciks:
+            metadata["ciks"] = ",".join(str(cik) for cik in ciks)
+        rows.append(
+            {
+                "metric": "sec:full_text_hit",
+                "value": "1",
+                "unit": "count",
+                "period_end": filed_date,
+                "published_at": None,
+                "available_at": next_utc_midnight(filed_date.isoformat()),
+                "source_url": search_url,
+                "label": "fact",
+                "provider": "sec",
+                "source_id": f"sec:fts:{accession}:{snapshot_hash[:16]}",
+                "payload_hash": snapshot_hash,
+                "metadata": metadata,
+            }
+        )
+    return rows
+
+
+class SecFullTextSearchSource:
+    def __init__(
+        self,
+        *,
+        user_agent: str,
+        transport: JsonTransport = get_json,
+        timeout: float = 15.0,
+        rate_limiter: RateLimiter | None = None,
+    ):
+        if not user_agent or not user_agent.strip():
+            raise ValueError("user_agent must identify the application and contact")
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
+        self.user_agent = user_agent
+        self.transport = transport
+        self.timeout = timeout
+        self.rate_limiter = rate_limiter or RateLimiter(9.0)
+
+    def fetch(self, query: str) -> dict[str, Any]:
+        if not query.strip():
+            raise ValueError("query must be non-empty")
+        url = f"https://efts.sec.gov/LATEST/search-index?q={quote_plus(query)}"
+        self.rate_limiter.acquire()
+        try:
+            return self.transport(
+                url,
+                {"User-Agent": self.user_agent, "Accept": "application/json"},
+                self.timeout,
+            )
+        except Exception:
+            raise RuntimeError("SEC full-text search failed") from None
 
 
 class SecSubmissionsSource:

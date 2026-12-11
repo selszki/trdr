@@ -101,6 +101,37 @@ def test_repeating_a_deterministic_note_id_is_idempotent(knowledge):
     assert len(knowledge.notes()) == 1
 
 
+def test_notes_can_be_embedded_and_searched(knowledge):
+    knowledge.add_note(
+        topic="A", body="first", label="fact", available_at=NOW,
+        note_id="n1", embedding=[1.0, 0.0, 0.0],
+    )
+    knowledge.add_note(
+        topic="B", body="second", label="fact", available_at=NOW,
+        note_id="n2", embedding=[0.0, 1.0, 0.0],
+    )
+    knowledge.add_note(
+        topic="C", body="no vector", label="fact", available_at=NOW,
+        note_id="n3",
+    )
+
+    results = knowledge.search_notes([0.9, 0.1, 0.0], limit=5)
+    assert [row["note_id"] for row in results] == ["n1", "n2"]
+    assert results[0]["similarity"] > results[1]["similarity"]
+
+    text = knowledge.search_notes_text("second")
+    assert [row["note_id"] for row in text] == ["n2"]
+
+
+def test_embedding_and_search_inputs_are_validated(knowledge):
+    with pytest.raises(ValueError, match="empty"):
+        knowledge.search_notes([])
+    with pytest.raises(ValueError, match="finite"):
+        knowledge.search_notes([float("nan")])
+    with pytest.raises(ValueError, match="query"):
+        knowledge.search_notes_text("  ")
+
+
 def test_knowledge_inputs_are_validated(knowledge):
     with pytest.raises(ValueError, match="statement"):
         knowledge.add_hypothesis("")

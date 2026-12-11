@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import uuid
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -132,6 +133,7 @@ class KnowledgeStore:
         evidence_ids: Sequence[str] = (),
         model_id: str | None = None,
         prompt_version: str | None = None,
+        embedding: Sequence[float] | None = None,
         note_id: str | None = None,
         actor: str = "system",
     ) -> str:
@@ -144,11 +146,12 @@ class KnowledgeStore:
         payload_hash = _note_hash(
             topic, body, label, instrument_id, tuple(evidence_ids), model_id, prompt_version
         )
+        vector = None if embedding is None else _vector_literal(embedding)
         self.conn.execute(
             """INSERT INTO knowledge_notes
                (note_id, instrument_id, topic, body, label, evidence_ids, model_id,
-                prompt_version, payload_hash, available_at, created_at)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                prompt_version, embedding, payload_hash, available_at, created_at)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::vector, %s, %s, %s)
                ON CONFLICT (note_id) DO NOTHING""",
             (
                 identifier,
@@ -159,6 +162,7 @@ class KnowledgeStore:
                 list(evidence_ids),
                 model_id,
                 prompt_version,
+                vector,
                 payload_hash,
                 available_at,
                 self._now(),
@@ -283,6 +287,76 @@ class KnowledgeStore:
             for row in rows
         ]
 
+    def search_notes(
+        self, embedding: Sequence[float], *, limit: int = 10
+    ) -> list[dict[str, Any]]:
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        literal = _vector_literal(embedding)
+        rows = self.conn.execute(
+            """SELECT note_id, instrument_id, topic, body, label, evidence_ids,
+                      model_id, prompt_version, payload_hash, available_at,
+                      1 - (embedding <=> %s::vector) AS similarity
+               FROM knowledge_notes
+               WHERE embedding IS NOT NULL
+               ORDER BY embedding <=> %s::vector
+               LIMIT %s""",
+            (literal, literal, limit),
+        ).fetchall()
+        return [
+            {
+                "note_id": row[0],
+                "instrument_id": row[1],
+                "topic": row[2],
+                "body": row[3],
+                "label": row[4],
+                "evidence_ids": row[5],
+                "model_id": row[6],
+                "prompt_version": row[7],
+                "payload_hash": row[8],
+                "available_at": row[9],
+                "similarity": row[10],
+            }
+            for row in rows
+        ]
+
+    def search_notes_text(
+        self, query: str, *, limit: int = 10
+    ) -> list[dict[str, Any]]:
+        if not query.strip():
+            raise ValueError("query must be non-empty")
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        pattern = f"%{query}%"
+        rows = self.conn.execute(
+            """SELECT note_id, instrument_id, topic, body, label, evidence_ids,
+                      model_id, prompt_version, payload_hash, superseded_by,
+                      available_at, created_at
+               FROM knowledge_notes
+               WHERE (topic ILIKE %s OR body ILIKE %s)
+                 AND superseded_by IS NULL
+               ORDER BY available_at DESC
+               LIMIT %s""",
+            (pattern, pattern, limit),
+        ).fetchall()
+        return [
+            {
+                "note_id": row[0],
+                "instrument_id": row[1],
+                "topic": row[2],
+                "body": row[3],
+                "label": row[4],
+                "evidence_ids": row[5],
+                "model_id": row[6],
+                "prompt_version": row[7],
+                "payload_hash": row[8],
+                "superseded_by": row[9],
+                "available_at": row[10],
+                "created_at": row[11],
+            }
+            for row in rows
+        ]
+
     def calibration(
         self,
         signal_id: str,
@@ -338,6 +412,24 @@ class KnowledgeStore:
                 self._now(),
             ),
         )
+
+
+def _vector_literal(values: Sequence[float]) -> str:
+    materialized = list(values)
+    if not materialized:
+        raise ValueError("embedding must not be empty")
+    parts: list[str] = []
+    for value in materialized:
+        if isinstance(value, bool):
+            raise ValueError("embedding values must be numeric")
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError("embedding values must be numeric") from None
+        if not math.isfinite(number):
+            raise ValueError("embedding values must be finite")
+        parts.append(repr(number))
+    return "[" + ",".join(parts) + "]"
 
 
 def _note_hash(

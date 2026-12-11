@@ -2,7 +2,7 @@
 // Decimal money and quantities serialize as strings.
 
 export type Evidence = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly evidence_id: string;
   readonly source_url: string;
   readonly source_hash: string;
@@ -14,7 +14,7 @@ export type Evidence = {
 }
 
 export type Fill = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly fill_id: string;
   readonly intent_id: string;
   readonly instrument_id: string;
@@ -27,7 +27,7 @@ export type Fill = {
 }
 
 export type IdeaCard = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly idea_id: string;
   readonly sleeve: "fundamental" | "tactical" | "protection";
   readonly intent?: TradeIntent | null;
@@ -42,7 +42,7 @@ export type IdeaCard = {
 }
 
 export type Instrument = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly instrument_id: string;
   readonly symbol: string;
   readonly asset_class: "equity" | "etf" | "crypto";
@@ -56,7 +56,7 @@ export type Instrument = {
 }
 
 export type OrderEvent = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly event_id: string;
   readonly intent_id: string;
   readonly event_type: "proposed" | "approved" | "denied" | "submitted" | "acknowledged" | "partially_filled" | "filled" | "cancelled" | "rejected" | "expired" | "unknown";
@@ -67,7 +67,7 @@ export type OrderEvent = {
 }
 
 export type PortfolioSnapshot = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly snapshot_id: string;
   readonly as_of: string;
   readonly cash: string;
@@ -80,7 +80,7 @@ export type PortfolioSnapshot = {
 }
 
 export type Position = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly instrument: Instrument;
   readonly quantity: string;
   readonly market_price: string;
@@ -89,7 +89,7 @@ export type Position = {
 }
 
 export type Reconciliation = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly reconciliation_id: string;
   readonly as_of: string;
   readonly snapshot_id: string;
@@ -98,7 +98,7 @@ export type Reconciliation = {
 }
 
 export type RiskDecision = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly decision_id: string;
   readonly intent_id: string;
   readonly approved: boolean;
@@ -115,7 +115,7 @@ export type RiskDecision = {
 }
 
 export type RiskPolicy = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly policy_id: string;
   readonly version: number;
   readonly fixture: boolean;
@@ -144,7 +144,7 @@ export type RiskPolicy = {
 }
 
 export type TradeIntent = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly intent_id: string;
   readonly instrument: Instrument;
   readonly sleeve: "fundamental" | "tactical" | "protection";

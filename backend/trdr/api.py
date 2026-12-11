@@ -6,11 +6,12 @@ import os
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
+from typing import Any
 from importlib.resources import files
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, BaseModel
 
 from trdr.attribution import attribution_report
 from trdr.costs import cost_report
@@ -21,6 +22,102 @@ from trdr.store import ObservationStore
 
 
 LOGGER = logging.getLogger("trdr.api")
+
+
+class HealthResponse(BaseModel):
+    status: str
+    database: str
+
+
+class StatusResponse(BaseModel):
+    kill_switch: bool
+    open_orders: int
+    open_incidents: int
+    fills: int
+
+
+class OrderModel(BaseModel):
+    order_id: str
+    client_order_id: str
+    instrument_id: str
+    symbol: str
+    side: str
+    quantity: str
+    status: str
+    filled_quantity: str
+    average_price: str | None
+    created_at: str
+    updated_at: str
+
+
+class OrdersResponse(BaseModel):
+    orders: list[OrderModel]
+
+
+class IncidentModel(BaseModel):
+    incident_id: str
+    kind: str
+    severity: str
+    detail: dict[str, Any]
+    created_at: str
+    resolved_at: str | None
+
+
+class IncidentsResponse(BaseModel):
+    incidents: list[IncidentModel]
+
+
+class CostsResponse(BaseModel):
+    since: str
+    until: str
+    fill_count: int
+    notional: str
+    fees: str
+    slippage: str
+    by_instrument: dict[str, str]
+
+
+class AttributionRowModel(BaseModel):
+    sleeve: str
+    horizon: str
+    fill_count: int
+    notional: str
+    fees: str
+    slippage: str
+
+
+class AttributionResponse(BaseModel):
+    since: str
+    until: str
+    rows: list[AttributionRowModel]
+
+
+class KnowledgeNoteModel(BaseModel):
+    note_id: str
+    instrument_id: str | None
+    topic: str
+    label: str
+    evidence_ids: list[str]
+    payload_hash: str
+    available_at: str
+
+
+class KnowledgeNotesResponse(BaseModel):
+    notes: list[KnowledgeNoteModel]
+
+
+class KnowledgeReportResponse(BaseModel):
+    hypotheses: dict[str, int]
+    experiments: dict[str, int]
+    notes: int
+    calibration_rows: int
+    best_brier: str | None
+    latest_note_at: str | None
+
+
+class KillSwitchResponse(BaseModel):
+    job_id: int
+    action: str
 
 
 def create_app(dsn: str | None = None) -> FastAPI:
@@ -58,7 +155,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
         )
         return response
 
-    @api.get("/healthz")
+    @api.get("/healthz", response_model=HealthResponse)
     def healthz() -> dict:
         if not database_dsn:
             return {"status": "degraded", "database": "unconfigured"}
@@ -73,7 +170,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
 
     owner_token = os.getenv("TRDR_OWNER_TOKEN")
 
-    @api.post("/api/v1/kill-switch")
+    @api.post("/api/v1/kill-switch", response_model=KillSwitchResponse)
     def kill_switch(payload: dict, request: Request) -> dict:
         if not database_dsn:
             raise HTTPException(status_code=503, detail="Database not configured")
@@ -153,7 +250,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
         from trdr.demo_replay import run_demo
         return run_demo()
 
-    @api.get("/api/v1/status")
+    @api.get("/api/v1/status", response_model=StatusResponse)
     def status() -> dict:
         if not database_dsn:
             raise HTTPException(status_code=503, detail="Database not configured")
@@ -176,7 +273,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             "fills": fills,
         }
 
-    @api.get("/api/v1/costs")
+    @api.get("/api/v1/costs", response_model=CostsResponse)
     def costs(
         since: AwareDatetime | None = None, until: AwareDatetime | None = None
     ) -> dict:
@@ -202,7 +299,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             },
         }
 
-    @api.get("/api/v1/attribution")
+    @api.get("/api/v1/attribution", response_model=AttributionResponse)
     def attribution(
         since: AwareDatetime | None = None, until: AwareDatetime | None = None
     ) -> dict:
@@ -232,7 +329,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             ],
         }
 
-    @api.get("/api/v1/knowledge/notes")
+    @api.get("/api/v1/knowledge/notes", response_model=KnowledgeNotesResponse)
     def knowledge_notes(
         instrument_id: str | None = None, limit: int = 50
     ) -> dict:
@@ -270,7 +367,9 @@ def create_app(dsn: str | None = None) -> FastAPI:
             ]
         }
 
-    @api.get("/api/v1/knowledge/report")
+    @api.get(
+        "/api/v1/knowledge/report", response_model=KnowledgeReportResponse
+    )
     def knowledge_report_route() -> dict:
         if not database_dsn:
             raise HTTPException(status_code=503, detail="Database not configured")
@@ -289,7 +388,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             else report.latest_note_at.isoformat(),
         }
 
-    @api.get("/api/v1/orders")
+    @api.get("/api/v1/orders", response_model=OrdersResponse)
     def orders(limit: int = 100) -> dict:
         if not database_dsn:
             raise HTTPException(status_code=503, detail="Database not configured")
@@ -324,7 +423,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             ]
         }
 
-    @api.get("/api/v1/incidents")
+    @api.get("/api/v1/incidents", response_model=IncidentsResponse)
     def incidents(limit: int = 100) -> dict:
         if not database_dsn:
             raise HTTPException(status_code=503, detail="Database not configured")

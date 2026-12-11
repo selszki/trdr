@@ -16,14 +16,14 @@ def test_decision_contracts_are_immutable_exact_and_versioned():
     p = d.Position(instrument=instrument, quantity='2.5', market_price='10.10', cost_basis='20')
     assert p.market_value == Decimal('25.250')
     assert p.model_dump(mode='json')['quantity'] == '2.5'
-    assert p.schema_version == 1
+    assert p.schema_version == 2
     with pytest.raises(ValidationError):
         p.quantity = Decimal('3')
     for invalid in [float('nan'), 2.5, 'NaN', '-1']:
         with pytest.raises(ValidationError):
             d.Position(instrument=instrument, quantity=invalid, market_price='10', cost_basis='20')
     with pytest.raises(ValidationError):
-        d.Instrument(**instrument_data(), schema_version=2)
+        d.Instrument(**instrument_data(), schema_version=3)
 
 
 def test_evidence_requires_hash_provenance_and_monotone_aware_times():

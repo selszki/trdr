@@ -33,7 +33,7 @@ Hash = Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]
 
 class DecisionContract(BaseModel):
     model_config = ConfigDict(frozen=True, extra='forbid', strict=True)
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
 
 
 class Instrument(DecisionContract):

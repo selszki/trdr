@@ -58,6 +58,8 @@ schedule group raises at startup rather than silently skipping work.
 | `ingest-congress` | `TRDR_CONGRESS_INSTRUMENT_ID`, `TRDR_CONGRESS_BASE_URL`, `TRDR_CONGRESS_API_KEY` | `TRDR_CONGRESS_CHAMBER` (default house), `TRDR_CONGRESS_INTERVAL_SECONDS` (default 86400) |
 | `ingest-apify-mentions` | `TRDR_APIFY_ACTOR_ID`, `TRDR_APIFY_PLATFORM`, `TRDR_APIFY_QUERY`, `TRDR_APIFY_INSTRUMENT_ID`, `APIFY_TOKEN` | `TRDR_APIFY_INPUT_JSON`, `TRDR_APIFY_INTERVAL_SECONDS` (default 3600) |
 | `ingest-apify-companies` | `TRDR_APIFY_COMPANIES_ACTOR_ID`, `APIFY_TOKEN` | `TRDR_APIFY_COMPANIES_TOPIC` (default crunchbase), `TRDR_APIFY_COMPANIES_INPUT_JSON`, `TRDR_APIFY_COMPANIES_INTERVAL_SECONDS` (default 86400) |
+| `proposal-decide` | `TRDR_POLICY_FILE` | Enqueued by the operator; no schedule |
+| `kill-switch` | `TRDR_OWNER_TOKEN` (API header) | Enqueued by `POST /api/v1/kill-switch` |
 
 `ingest-form4` uses an explicit filing URL and date. `ingest-form4-discovery`
 reads the SEC submissions index, selects recent Form 4/4-A accessions, fetches

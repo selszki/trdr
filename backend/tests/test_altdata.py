@@ -3,7 +3,14 @@ from datetime import datetime, timezone
 import pytest
 
 from trdr.sources.congress import normalize_congress_disclosures
-from trdr.sources.edgar import SecSubmissionsSource, normalize_submissions, submissions_url
+from trdr.sources.edgar import (
+    SecFullTextSearchSource,
+    SecSubmissionsSource,
+    discover_filings,
+    normalize_full_text_search,
+    normalize_submissions,
+    submissions_url,
+)
 from trdr.sources.reddit import RedditSource, normalize_reddit_listing
 
 
@@ -131,6 +138,62 @@ def test_submissions_become_filing_observations_and_can_be_filtered():
     assert row["metadata"]["form"] == "8-K"
     assert row["available_at"] == datetime(2024, 5, 3, tzinfo=UTC)
     assert "000012345624000002" in row["source_url"]
+
+
+def test_discover_filings_supports_any_form():
+    filings = discover_filings(submissions_payload(), cik=123456, forms=("8-K",))
+    assert len(filings) == 1
+    assert filings[0].form == "8-K"
+    assert filings[0].filed_date.isoformat() == "2024-05-02"
+
+
+def fulltext_payload():
+    return {
+        "hits": {
+            "hits": [
+                {
+                    "_id": "0000123456-24-000001:doc.htm",
+                    "_source": {
+                        "adsh": "0000123456-24-000001",
+                        "file_date": "2024-05-01",
+                        "form": "8-K",
+                        "display_names": ["Example Co"],
+                        "ciks": ["0000123456"],
+                    },
+                }
+            ]
+        }
+    }
+
+
+def test_full_text_hits_become_filing_observations():
+    rows = normalize_full_text_search(fulltext_payload(), query="liquidity")
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["metric"] == "sec:full_text_hit"
+    assert row["available_at"] == datetime(2024, 5, 2, tzinfo=UTC)
+    assert row["metadata"]["form"] == "8-K"
+    assert row["metadata"]["display_names"] == "Example Co"
+    assert "q=liquidity" in row["source_url"]
+
+
+def test_full_text_source_and_validation():
+    requests = []
+
+    def transport(url, headers, timeout):
+        requests.append((url, headers))
+        return fulltext_payload()
+
+    source = SecFullTextSearchSource(
+        user_agent="trdr test contact@example.org", transport=transport
+    )
+    assert source.fetch("liquidity") == fulltext_payload()
+    assert requests[0][1]["User-Agent"] == "trdr test contact@example.org"
+
+    with pytest.raises(ValueError, match="file_date"):
+        normalize_full_text_search(
+            {"hits": {"hits": [{"_source": {"adsh": "x"}}]}}, query="x"
+        )
 
 
 def test_submissions_url_zero_pads_and_source_redacts_errors():
