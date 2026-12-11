@@ -5,6 +5,7 @@ from decimal import Decimal
 import psycopg
 import pytest
 
+from trdr.alerts import Alerter, RecordingSink
 from trdr.broker.base import BrokerOrder
 from trdr.broker.paper import PaperBroker
 from trdr.clock import FixedClock
@@ -206,3 +207,17 @@ def test_unavailable_broker_is_reported_as_drift(booking):
     assert "broker unavailable" in " ".join(report.drift)
     assert "open-order lookup unavailable" in " ".join(report.drift)
     assert report.paused is True
+
+
+def test_drift_sends_one_deduplicated_alert(booking):
+    manager, _ = booking
+    order = submitted_order(manager)
+    sink = RecordingSink()
+    alerter = Alerter(sink, FixedClock(NOW))
+    report = Reconciler(
+        manager, ExtraOrderBroker(order), alerter=alerter
+    ).reconcile(pause_on_drift=False)
+    assert report.incident_id is not None
+    assert len(sink.alerts) == 1
+    assert sink.alerts[0].kind == "reconciliation_drift"
+    assert sink.alerts[0].severity == "critical"

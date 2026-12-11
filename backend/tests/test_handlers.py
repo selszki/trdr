@@ -1,12 +1,14 @@
+from dataclasses import replace
 from datetime import datetime, timezone
 from decimal import Decimal
 
 import pytest
 
 from trdr.clock import FixedClock
-from trdr.handlers import make_market_data_handlers
+from trdr.handlers import make_market_data_handlers, make_operations_handlers
 from trdr.jobs import Job
 from trdr.marketdata import AlpacaDataClient
+from trdr.reconcile import ReconciliationReport
 
 
 UTC = timezone.utc
@@ -129,3 +131,28 @@ def test_ingest_bars_handler_rejects_naive_or_invalid_times():
     )
     with pytest.raises(ValueError, match="ISO 8601"):
         handlers["ingest-bars"](broken)
+
+
+class FakeReconciler:
+    def __init__(self):
+        self.actor = None
+
+    def reconcile(self, *, actor):
+        self.actor = actor
+        return ReconciliationReport(
+            checked=1, updated=0, drift=(), incident_id=None, paused=False
+        )
+
+
+def test_reconcile_handler_returns_the_report():
+    reconciler = FakeReconciler()
+    handlers = make_operations_handlers(reconciler)
+    job = replace(make_job(), job_type="reconcile")
+    assert handlers["reconcile"](job) == {
+        "checked": 1,
+        "updated": 0,
+        "drift": [],
+        "paused": False,
+        "incident_id": None,
+    }
+    assert reconciler.actor == f"worker:{job.run_id}"

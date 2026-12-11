@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from trdr.alerts import Alerter
 from trdr.broker.base import BrokerAdapter
 from trdr.oms import OrderManager
 
@@ -24,9 +25,12 @@ class ReconciliationReport:
 
 
 class Reconciler:
-    def __init__(self, oms: OrderManager, broker: BrokerAdapter):
+    def __init__(
+        self, oms: OrderManager, broker: BrokerAdapter, alerter: Alerter | None = None
+    ):
         self.oms = oms
         self.broker = broker
+        self.alerter = alerter
 
     def reconcile(
         self, *, actor: str = "reconciler", pause_on_drift: bool = True
@@ -37,6 +41,22 @@ class Reconciler:
 
         for order in open_orders:
             if order.broker_order_id is None:
+                # A timeout after the broker accepted the order leaves no
+                # broker id; recover it by client order id before giving up.
+                lookup = getattr(self.broker, "get_by_client_order_id", None)
+                found = None
+                if lookup is not None:
+                    try:
+                        found = lookup(order.client_order_id)
+                    except Exception:
+                        found = None
+                if found is not None:
+                    try:
+                        self.oms.apply(found, actor=actor, order_id=order.order_id)
+                        updated += 1
+                    except Exception:
+                        drift.append(f"{order.order_id}: invalid broker transition")
+                    continue
                 drift.append(f"{order.order_id}: order has no broker id")
                 continue
             try:
@@ -90,6 +110,13 @@ class Reconciler:
                     reason="reconciliation drift", actor=actor
                 )
                 paused = True
+            if self.alerter is not None:
+                self.alerter.send(
+                    kind="reconciliation_drift",
+                    severity="critical",
+                    message=f"{len(drift)} reconciliation discrepancies",
+                    dedupe_key=incident_id,
+                )
         self.oms.conn.commit()
         return ReconciliationReport(
             checked=len(open_orders),

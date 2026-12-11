@@ -162,16 +162,24 @@ class OrderManager:
         self.conn.commit()
         return self.get(order_id)
 
-    def apply(self, broker_order: BrokerOrder, *, actor: str) -> OrderRecord:
-        row = self.conn.execute(
-            "SELECT order_id FROM orders WHERE broker_order_id = %s",
-            (broker_order.broker_order_id,),
-        ).fetchone()
-        if row is None:
-            raise KeyError(broker_order.broker_order_id)
-        self._apply_broker_order(row[0], broker_order, actor=actor)
+    def apply(
+        self,
+        broker_order: BrokerOrder,
+        *,
+        actor: str,
+        order_id: str | None = None,
+    ) -> OrderRecord:
+        if order_id is None:
+            row = self.conn.execute(
+                "SELECT order_id FROM orders WHERE broker_order_id = %s",
+                (broker_order.broker_order_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(broker_order.broker_order_id)
+            order_id = row[0]
+        self._apply_broker_order(order_id, broker_order, actor=actor)
         self.conn.commit()
-        return self.get(row[0])
+        return self.get(order_id)
 
     def cancel(self, order_id: str, *, actor: str) -> OrderRecord:
         order = self.get(order_id)

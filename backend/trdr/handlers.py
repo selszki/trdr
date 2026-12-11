@@ -36,6 +36,22 @@ def make_market_data_handlers(
     return {"ingest-bars": ingest_bars_handler}
 
 
+def make_operations_handlers(reconciler: Any) -> dict[str, Any]:
+    """Handlers for periodic operational jobs."""
+
+    def reconcile_handler(job: Job) -> dict[str, Any]:
+        report = reconciler.reconcile(actor=f"worker:{job.run_id}")
+        return {
+            "checked": report.checked,
+            "updated": report.updated,
+            "drift": list(report.drift),
+            "paused": report.paused,
+            "incident_id": report.incident_id,
+        }
+
+    return {"reconcile": reconcile_handler}
+
+
 def _parse_time(value: Any, name: str) -> datetime:
     if isinstance(value, datetime):
         if value.utcoffset() is None:
