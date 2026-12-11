@@ -1,6 +1,11 @@
-"""Small, ordered PostgreSQL migrations for the single-owner M1 store."""
+"""Small, ordered PostgreSQL migrations for the single-owner store."""
 
 from psycopg import Connection
+
+
+# Stable session-level advisory lock so two processes starting at once cannot
+# apply the same migration twice.
+MIGRATION_LOCK_KEY = int.from_bytes(b"trdr", "big")
 
 
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
@@ -46,21 +51,106 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "ALTER TABLE observations ADD COLUMN schema_version SMALLINT NOT NULL DEFAULT 1 CHECK (schema_version = 1)",
         ),
     ),
+    (
+        3,
+        (
+            # A job records its run id and a hash of its inputs, so a claimed run
+            # is reproducible from the row alone.
+            """CREATE TABLE jobs (
+                id BIGSERIAL PRIMARY KEY,
+                run_id TEXT NOT NULL,
+                job_type TEXT NOT NULL,
+                input_hash CHAR(64) NOT NULL,
+                payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'running', 'succeeded', 'failed', 'cancelled')),
+                priority INTEGER NOT NULL DEFAULT 0,
+                idempotency_key TEXT,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts >= 1),
+                worker_id TEXT,
+                lease_expires_at TIMESTAMPTZ,
+                run_after TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                started_at TIMESTAMPTZ,
+                finished_at TIMESTAMPTZ,
+                result JSONB,
+                error TEXT
+            )""",
+            """CREATE UNIQUE INDEX jobs_idempotency_key_idx ON jobs (idempotency_key)
+                WHERE idempotency_key IS NOT NULL""",
+            "CREATE INDEX jobs_claim_idx ON jobs (status, run_after, priority DESC, id)",
+            "CREATE INDEX jobs_run_id_idx ON jobs (run_id)",
+            # Capability flags default to false: an instrument is not tradable,
+            # liquid or shortable until the registry says so (fail closed).
+            """CREATE TABLE instruments (
+                instrument_id TEXT PRIMARY KEY,
+                symbol TEXT NOT NULL,
+                asset_class TEXT NOT NULL CHECK (asset_class IN ('equity', 'etf', 'crypto')),
+                sector TEXT NOT NULL DEFAULT 'unknown',
+                exchange TEXT,
+                cik TEXT,
+                active BOOLEAN NOT NULL DEFAULT FALSE,
+                liquid BOOLEAN NOT NULL DEFAULT FALSE,
+                leveraged BOOLEAN NOT NULL DEFAULT FALSE,
+                marginable BOOLEAN NOT NULL DEFAULT FALSE,
+                shortable BOOLEAN NOT NULL DEFAULT FALSE,
+                borrow_rate NUMERIC,
+                lot_size NUMERIC NOT NULL DEFAULT 1 CHECK (lot_size > 0),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )""",
+            # An alias is unique per start date, so a symbol can move to a
+            # different instrument over time (renames, re-listings).
+            """CREATE TABLE instrument_aliases (
+                id BIGSERIAL PRIMARY KEY,
+                alias TEXT NOT NULL,
+                instrument_id TEXT NOT NULL REFERENCES instruments(instrument_id),
+                valid_from DATE NOT NULL,
+                valid_to DATE,
+                CHECK (valid_to IS NULL OR valid_to > valid_from)
+            )""",
+            """CREATE UNIQUE INDEX instrument_aliases_unique_idx
+                ON instrument_aliases (alias, valid_from)""",
+            "CREATE INDEX instrument_aliases_lookup_idx ON instrument_aliases (alias)",
+            """CREATE TABLE audit_log (
+                id BIGSERIAL PRIMARY KEY,
+                actor TEXT NOT NULL,
+                action TEXT NOT NULL,
+                subject TEXT,
+                detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL
+            )""",
+            "CREATE INDEX audit_log_created_idx ON audit_log (created_at)",
+        ),
+    ),
 )
 
 
 def apply_migrations(conn: Connection) -> None:
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS schema_migrations (
-            version INTEGER PRIMARY KEY,
-            applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        )"""
-    )
-    applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
-    for version, statements in MIGRATIONS:
-        if version in applied:
-            continue
-        for statement in statements:
-            conn.execute(statement)
-        conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (version,))
-    conn.commit()
+    conn.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_LOCK_KEY,))
+    try:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )"""
+        )
+        applied = {
+            row[0] for row in conn.execute("SELECT version FROM schema_migrations")
+        }
+        for version, statements in MIGRATIONS:
+            if version in applied:
+                continue
+            for statement in statements:
+                conn.execute(statement)
+            conn.execute(
+                "INSERT INTO schema_migrations (version) VALUES (%s)", (version,)
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.execute("SELECT pg_advisory_unlock(%s)", (MIGRATION_LOCK_KEY,))
+        conn.commit()
