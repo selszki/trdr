@@ -276,7 +276,15 @@ def run_risk_gated_sandbox(
         approved += 1
         if setter is not None:
             setter(now)
-        order = orders.submit(intent, decision, actor=actor)
+        order = orders.submit(
+            intent,
+            decision,
+            actor=actor,
+            portfolio=portfolio,
+            policy=policy,
+            evidence=(evidence,),
+            equity=portfolio.equity,
+        )
         if order.broker_order_id is None:
             raise RuntimeError("sandbox broker did not return an order id")
         fill_price = execution.close * (

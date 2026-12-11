@@ -20,8 +20,9 @@ from psycopg import Connection
 
 from trdr.broker.base import BrokerAdapter, BrokerOrder, OrderRequest
 from trdr.clock import Clock, SystemClock
-from trdr.decisions import RiskDecision, TradeIntent, digest
-from trdr.risk import _reservation_digest
+from trdr.decisions import Evidence, RiskDecision, RiskPolicy, TradeIntent, digest
+from trdr.guards import MAX_DAY_TRADES_IN_WINDOW, PDT_EQUITY_THRESHOLD
+from trdr.risk import _reservation_digest, evaluate_risk
 
 
 TERMINAL = frozenset({"filled", "cancelled", "rejected", "expired"})
@@ -116,6 +117,9 @@ class OrderManager:
         actor: str,
         portfolio: Any | None = None,
         pending: tuple[TradeIntent, ...] = (),
+        policy: RiskPolicy | None = None,
+        evidence: tuple[Evidence, ...] = (),
+        equity: Decimal | None = None,
     ) -> OrderRecord:
         now = self._now()
         _validate_approval(intent, decision, now)
@@ -131,6 +135,25 @@ class OrderManager:
             raise OmsError("pending reservations changed since approval")
         if self.kill_switch_engaged():
             raise KillSwitchEngaged("kill switch is engaged")
+        if policy is not None:
+            if portfolio is None:
+                raise OmsError("risk re-evaluation requires the portfolio")
+            fresh = evaluate_risk(
+                intent, portfolio, policy, now, evidence=evidence, pending=pending
+            )
+            if not fresh.approved:
+                raise OmsError(
+                    "risk re-evaluation denied: " + ", ".join(fresh.reasons)
+                )
+        if (
+            equity is not None
+            and intent.instrument.asset_class in ("equity", "etf")
+            and equity < PDT_EQUITY_THRESHOLD
+            and self._would_be_day_trade(intent, now.date())
+            and len(self._day_trade_instruments(now.date()))
+            >= MAX_DAY_TRADES_IN_WINDOW
+        ):
+            raise OmsError("PDT: fourth day trade below $25,000 equity")
 
         client_id = client_order_id(intent, decision)
         existing = self.by_client_order_id(client_id)
@@ -346,6 +369,35 @@ class OrderManager:
         )
         self._audit(actor, "kill_switch.released", "kill-switch", {"reason": reason})
         self.conn.commit()
+
+    def _day_trade_instruments(self, on: Any) -> set[str]:
+        rows = self.conn.execute(
+            """SELECT instrument_id FROM orders
+               WHERE origin = %s
+                 AND status IN ('filled', 'partially_filled')
+                 AND (created_at AT TIME ZONE 'UTC')::date = %s
+               GROUP BY instrument_id
+               HAVING COUNT(DISTINCT CASE
+                     WHEN side IN ('buy', 'short') THEN 'open'
+                     ELSE 'close' END) = 2""",
+            (self.origin, on),
+        ).fetchall()
+        return {row[0] for row in rows}
+
+    def _would_be_day_trade(self, intent: TradeIntent, on: Any) -> bool:
+        if intent.side not in ("sell", "cover"):
+            return False
+        opening = "buy" if intent.side == "sell" else "short"
+        row = self.conn.execute(
+            """SELECT 1 FROM orders
+               WHERE origin = %s AND instrument_id = %s
+                 AND status IN ('filled', 'partially_filled')
+                 AND (created_at AT TIME ZONE 'UTC')::date = %s
+                 AND side = %s
+               LIMIT 1""",
+            (self.origin, intent.instrument.instrument_id, on, opening),
+        ).fetchone()
+        return row is not None
 
     def _apply_broker_order(
         self, order_id: str, broker_order: BrokerOrder, *, actor: str

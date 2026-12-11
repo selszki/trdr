@@ -23,6 +23,7 @@ from trdr.oms import (
     OrderManager,
     client_order_id,
 )
+from trdr.sandbox import sandbox_policy
 
 
 UTC = timezone.utc
@@ -214,6 +215,76 @@ def test_executor_origin_requires_a_matching_mode(oms):
     sim_intent = make_intent(mode="sim")
     with pytest.raises(OmsError, match="sandbox executor"):
         manager.submit(sim_intent, make_decision(sim_intent), actor="test")
+
+
+def test_submission_reevaluates_risk_when_policy_is_supplied(oms):
+    manager, _ = oms
+    intent = make_intent()
+    portfolio = PortfolioSnapshot(
+        snapshot_id="s1",
+        as_of=NOW,
+        cash="1000",
+        positions=(),
+        day_start_equity="1000",
+        peak_equity="1000",
+    )
+    decision = make_decision(intent, portfolio_digest=digest(portfolio))
+    policy = sandbox_policy("AAPL").model_copy(
+        update={"max_order_notional": Decimal("1"), "mode": "paper"}
+    )
+    with pytest.raises(OmsError, match="re-evaluation denied"):
+        manager.submit(
+            intent,
+            decision,
+            actor="test",
+            portfolio=portfolio,
+            policy=policy,
+        )
+
+
+def insert_order(manager, order_id, symbol, side):
+    manager.conn.execute(
+        """INSERT INTO orders
+           (order_id, client_order_id, intent_id, risk_decision_id, instrument_id,
+            symbol, side, quantity, order_type, time_in_force, status,
+            filled_quantity, created_at, updated_at, sleeve, horizon, origin)
+           VALUES (%s, %s, %s, 'd', %s, %s, %s, 1, 'market', 'day', 'filled',
+                   1, %s, %s, 'unknown', 'position', 'live')""",
+        (
+            order_id,
+            "c-" + order_id,
+            "i-" + order_id,
+            symbol,
+            symbol,
+            side,
+            NOW,
+            NOW,
+        ),
+    )
+
+
+def test_pdt_blocks_a_fourth_day_trade_below_the_threshold(oms):
+    manager, _ = oms
+    for symbol in ("A", "B", "C"):
+        insert_order(manager, f"{symbol}-buy", symbol, "buy")
+        insert_order(manager, f"{symbol}-sell", symbol, "sell")
+    insert_order(manager, "DAY4-buy", "DAY4", "buy")
+    manager.conn.commit()
+
+    instrument = Instrument(
+        instrument_id="DAY4",
+        symbol="DAY4",
+        asset_class="equity",
+        sector="technology",
+    )
+    intent = make_intent(side="sell", instrument=instrument, quantity="1")
+    with pytest.raises(OmsError, match="PDT"):
+        manager.submit(
+            intent,
+            make_decision(intent),
+            actor="test",
+            equity=Decimal("10000"),
+        )
 
 
 def test_stale_portfolio_digest_is_refused(oms):

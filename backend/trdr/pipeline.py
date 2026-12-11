@@ -116,7 +116,13 @@ class DecisionPipeline:
             )
 
         order = self.oms.submit(
-            intent, decision, actor=actor, portfolio=portfolio
+            intent,
+            decision,
+            actor=actor,
+            portfolio=portfolio,
+            policy=self.policy,
+            evidence=evidence,
+            equity=portfolio.equity,
         )
         return DecisionOutcome(
             proposal_id=proposal.proposal_id,
