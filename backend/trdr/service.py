@@ -25,6 +25,7 @@ from trdr.handlers import (
 )
 from trdr.sources.apify import ApifyClient
 from trdr.sources.congress import CongressDisclosureSource
+from trdr.sources.edgar import SecSubmissionsSource
 from trdr.sources.form4 import Form4Source
 from trdr.store import ObservationStore
 from trdr.jobs import JobQueue
@@ -98,6 +99,11 @@ def build_runtime(
             clock=clock,
             form4_source=(
                 Form4Source(user_agent=os.environ["TRDR_SEC_USER_AGENT"])
+                if os.getenv("TRDR_SEC_USER_AGENT")
+                else None
+            ),
+            submissions_source=(
+                SecSubmissionsSource(user_agent=os.environ["TRDR_SEC_USER_AGENT"])
                 if os.getenv("TRDR_SEC_USER_AGENT")
                 else None
             ),
@@ -222,6 +228,40 @@ def altdata_schedules(
                 "ingest-form4",
                 _interval(values, "TRDR_FORM4_INTERVAL_SECONDS", 86_400),
                 payload,
+            )
+        )
+
+    discovery_cik = get("TRDR_FORM4_DISCOVERY_CIK")
+    if discovery_cik or get("TRDR_FORM4_DISCOVERY_INTERVAL_SECONDS"):
+        if (
+            not discovery_cik
+            or not get("TRDR_FORM4_DISCOVERY_INSTRUMENT_ID")
+            or not get("TRDR_SEC_USER_AGENT")
+        ):
+            raise ValueError(
+                "form4 discovery schedule requires CIK, INSTRUMENT_ID and "
+                "TRDR_SEC_USER_AGENT"
+            )
+        discovery_payload: dict[str, Any] = {
+            "cik": discovery_cik,
+            "instrument_id": get("TRDR_FORM4_DISCOVERY_INSTRUMENT_ID"),
+        }
+        limit_raw = get("TRDR_FORM4_DISCOVERY_LIMIT")
+        if limit_raw:
+            try:
+                limit = int(limit_raw)
+            except ValueError:
+                raise ValueError(
+                    "TRDR_FORM4_DISCOVERY_LIMIT must be an integer"
+                ) from None
+            if limit < 1:
+                raise ValueError("TRDR_FORM4_DISCOVERY_LIMIT must be positive")
+            discovery_payload["limit"] = limit
+        schedules.append(
+            Schedule(
+                "ingest-form4-discovery",
+                _interval(values, "TRDR_FORM4_DISCOVERY_INTERVAL_SECONDS", 3_600),
+                discovery_payload,
             )
         )
 

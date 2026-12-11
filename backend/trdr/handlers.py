@@ -11,7 +11,7 @@ from trdr.jobs import Job
 from trdr.marketdata import AlpacaDataClient, BarStore, ingest_bars
 from trdr.sources.apify import ingest_apify_companies, ingest_apify_mentions
 from trdr.sources.congress import ingest_congress
-from trdr.sources.form4 import normalize_form4
+from trdr.sources.form4 import ingest_form4_discovery, normalize_form4
 
 
 def make_market_data_handlers(
@@ -61,6 +61,7 @@ def make_altdata_handlers(
     store: Any,
     clock: Clock,
     form4_source: Any | None = None,
+    submissions_source: Any | None = None,
     congress_source: Any | None = None,
     apify_client: Any | None = None,
     knowledge: Any | None = None,
@@ -100,6 +101,36 @@ def make_altdata_handlers(
             return {"inserted": inserted}
 
         handlers["ingest-form4"] = ingest_form4_handler
+
+    if form4_source is not None and submissions_source is not None:
+
+        def ingest_form4_discovery_handler(job: Job) -> dict[str, int]:
+            payload = job.payload
+            for name in ("cik", "instrument_id"):
+                if name not in payload:
+                    raise ValueError(
+                        f"ingest-form4-discovery payload missing {name}"
+                    )
+            try:
+                limit = int(payload.get("limit", 50))
+            except (TypeError, ValueError):
+                raise ValueError("limit must be an integer") from None
+            if limit < 1:
+                raise ValueError("limit must be positive")
+            now = clock.now()
+            inserted = ingest_form4_discovery(
+                store,
+                submissions_source,
+                form4_source,
+                cik=payload["cik"],
+                instrument_id=str(payload["instrument_id"]),
+                retrieved_at=now,
+                ingested_at=now,
+                limit=limit,
+            )
+            return {"inserted": inserted}
+
+        handlers["ingest-form4-discovery"] = ingest_form4_discovery_handler
 
     if congress_source is not None:
 

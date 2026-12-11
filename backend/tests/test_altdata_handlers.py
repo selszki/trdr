@@ -48,6 +48,21 @@ class FakeForm4Source:
         return FORM4
 
 
+class FakeSubmissionsSource:
+    def fetch(self, cik):
+        return {
+            "cik": 320193,
+            "filings": {
+                "recent": {
+                    "accessionNumber": ["a1"],
+                    "form": ["4"],
+                    "filingDate": ["2024-05-02"],
+                    "primaryDocument": ["form4.xml"],
+                }
+            },
+        }
+
+
 class FakeCongressSource:
     base_url = "https://api.example.test"
 
@@ -130,6 +145,20 @@ def test_form4_handler_normalizes_and_stores_insider_shares():
     assert handlers["ingest-form4"](job) == {"inserted": 1}
     assert store.observations[0].metric == "insider:shares"
     assert store.observations[0].value == 1000
+
+
+def test_form4_discovery_handler_ingests_new_filings():
+    store = FakeStore()
+    handlers = make_altdata_handlers(
+        store=store,
+        clock=FixedClock(NOW),
+        form4_source=FakeForm4Source(),
+        submissions_source=FakeSubmissionsSource(),
+    )
+    assert handlers["ingest-form4-discovery"](
+        make_job(cik=320193, instrument_id="AAPL")
+    ) == {"inserted": 1}
+    assert store.observations[0].metric == "insider:shares"
 
 
 def test_congress_handler_uses_disclosure_availability():

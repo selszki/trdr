@@ -8,6 +8,7 @@ negative.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -19,7 +20,15 @@ from trdr.sources._common import (
     next_utc_midnight,
     payload_hash,
 )
+from trdr.sources.edgar import normalize_submissions
 from trdr.sources.rate_limit import RateLimiter
+
+
+@dataclass(frozen=True)
+class Form4Filing:
+    accession: str
+    url: str
+    filed_date: date
 
 
 class Form4Source:
@@ -158,6 +167,68 @@ def normalize_form4(
     if not rows:
         raise ValueError("Form 4 contains no non-derivative transactions")
     return payload, rows
+
+
+def discover_form4_filings(
+    payload: dict[str, Any], *, cik: int | str, limit: int = 50
+) -> list[Form4Filing]:
+    """Read the submissions index and return recent Form 4/4-A filings."""
+
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    rows = normalize_submissions(payload, cik=cik, forms=("4", "4/A"))
+    filings: list[Form4Filing] = []
+    for row in rows[:limit]:
+        metadata = row["metadata"]
+        filings.append(
+            Form4Filing(
+                accession=metadata["accession"],
+                url=row["source_url"],
+                filed_date=date.fromisoformat(metadata["filing_date"]),
+            )
+        )
+    return filings
+
+
+def ingest_form4_discovery(
+    store: Any,
+    submissions_source: Any,
+    form4_source: Form4Source,
+    *,
+    cik: int | str,
+    instrument_id: str,
+    retrieved_at: Any,
+    ingested_at: Any,
+    limit: int = 50,
+) -> int:
+    """Discover new Form 4s, fetch each, and store its observations."""
+
+    from trdr.ingest.observations import ingest_normalized_rows
+
+    submissions = submissions_source.fetch(cik)
+    filings = discover_form4_filings(submissions, cik=cik, limit=limit)
+    processed = 0
+    for filing in filings:
+        xml = form4_source.fetch(filing.url)
+        source_payload, rows = normalize_form4(
+            xml,
+            instrument_id=instrument_id,
+            filed_date=filing.filed_date,
+            source_url=filing.url,
+            accession=filing.accession,
+        )
+        processed += ingest_normalized_rows(
+            store,
+            provider="sec",
+            source_id=f"sec:form4:{filing.accession}",
+            source_url=filing.url,
+            payload=source_payload,
+            rows=rows,
+            instrument_id=instrument_id,
+            retrieved_at=retrieved_at,
+            ingested_at=ingested_at,
+        )
+    return processed
 
 
 def _strip_namespaces(root: ElementTree.Element) -> None:

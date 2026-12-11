@@ -54,10 +54,12 @@ schedule group raises at startup rather than silently skipping work.
 | Job | Required variables | Optional |
 | --- | --- | --- |
 | `ingest-form4` | `TRDR_FORM4_URL`, `TRDR_FORM4_INSTRUMENT_ID`, `TRDR_FORM4_FILED_DATE`, `TRDR_SEC_USER_AGENT` | `TRDR_FORM4_ACCESSION`, `TRDR_FORM4_INTERVAL_SECONDS` (default 86400) |
+| `ingest-form4-discovery` | `TRDR_FORM4_DISCOVERY_CIK`, `TRDR_FORM4_DISCOVERY_INSTRUMENT_ID`, `TRDR_SEC_USER_AGENT` | `TRDR_FORM4_DISCOVERY_LIMIT`, `TRDR_FORM4_DISCOVERY_INTERVAL_SECONDS` (default 3600) |
 | `ingest-congress` | `TRDR_CONGRESS_INSTRUMENT_ID`, `TRDR_CONGRESS_BASE_URL`, `TRDR_CONGRESS_API_KEY` | `TRDR_CONGRESS_CHAMBER` (default house), `TRDR_CONGRESS_INTERVAL_SECONDS` (default 86400) |
 | `ingest-apify-mentions` | `TRDR_APIFY_ACTOR_ID`, `TRDR_APIFY_PLATFORM`, `TRDR_APIFY_QUERY`, `TRDR_APIFY_INSTRUMENT_ID`, `APIFY_TOKEN` | `TRDR_APIFY_INPUT_JSON`, `TRDR_APIFY_INTERVAL_SECONDS` (default 3600) |
 | `ingest-apify-companies` | `TRDR_APIFY_COMPANIES_ACTOR_ID`, `APIFY_TOKEN` | `TRDR_APIFY_COMPANIES_TOPIC` (default crunchbase), `TRDR_APIFY_COMPANIES_INPUT_JSON`, `TRDR_APIFY_COMPANIES_INTERVAL_SECONDS` (default 86400) |
 
-Form 4 scheduling uses an explicit filing URL and date; it re-ingests
-idempotently. A future discovery job should read the SEC submissions index and
-enqueue new accessions instead of relying on a static URL.
+`ingest-form4` uses an explicit filing URL and date. `ingest-form4-discovery`
+reads the SEC submissions index, selects recent Form 4/4-A accessions, fetches
+each XML document and ingests it idempotently, so it can run on a schedule
+without a static URL.

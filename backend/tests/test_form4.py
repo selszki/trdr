@@ -1,9 +1,15 @@
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 
 from trdr.sources._common import payload_hash
-from trdr.sources.form4 import Form4Source, normalize_form4
+from trdr.sources.form4 import (
+    Form4Source,
+    discover_form4_filings,
+    ingest_form4_discovery,
+    normalize_form4,
+)
 
 
 UTC = timezone.utc
@@ -111,3 +117,66 @@ def test_form4_source_fetches_with_a_user_agent_and_redacts_errors():
     )
     with pytest.raises(RuntimeError, match="Form 4 fetch failed"):
         source.fetch(SEC_URL)
+
+
+SUBMISSIONS = {
+    "cik": 320193,
+    "filings": {
+        "recent": {
+            "accessionNumber": ["a1", "a2", "a3"],
+            "form": ["4", "4/A", "10-Q"],
+            "filingDate": ["2024-05-02", "2024-05-03", "2024-05-04"],
+            "primaryDocument": ["form4.xml", "form4a.xml", "10q.htm"],
+        }
+    },
+}
+
+
+def test_discovery_filters_form4_filings_and_respects_the_limit():
+    filings = discover_form4_filings(SUBMISSIONS, cik=320193)
+    assert [filing.accession for filing in filings] == ["a1", "a2"]
+    assert filings[0].filed_date == date(2024, 5, 2)
+    assert filings[0].url.endswith("/a1/form4.xml")
+    assert len(discover_form4_filings(SUBMISSIONS, cik=320193, limit=1)) == 1
+    with pytest.raises(ValueError, match="limit"):
+        discover_form4_filings(SUBMISSIONS, cik=320193, limit=0)
+
+
+class FakeStore:
+    def __init__(self):
+        self.observations = []
+
+    def add_snapshot(self, provider, source_id, source_url, payload, retrieved_at):
+        return SimpleNamespace(
+            id=1, provider=provider, payload_hash=payload_hash(payload)
+        )
+
+    def add_observation(self, instrument_id, observation, snapshot_id, ingested_at):
+        self.observations.append(observation)
+        return len(self.observations)
+
+
+class FakeSubmissionsSource:
+    def fetch(self, cik):
+        return SUBMISSIONS
+
+
+class FakeForm4Source:
+    def fetch(self, url):
+        return FORM4
+
+
+def test_discovery_ingests_each_new_form4():
+    store = FakeStore()
+    processed = ingest_form4_discovery(
+        store,
+        FakeSubmissionsSource(),
+        FakeForm4Source(),
+        cik=320193,
+        instrument_id="AAPL",
+        retrieved_at=datetime(2026, 1, 5, tzinfo=UTC),
+        ingested_at=datetime(2026, 1, 5, tzinfo=UTC),
+    )
+    assert processed == 4
+    assert len(store.observations) == 4
+    assert all(row.metric == "insider:shares" for row in store.observations)

@@ -31,6 +31,24 @@ def test_form4_partial_configuration_fails_closed():
         )
 
 
+def test_form4_discovery_schedule_is_built_from_a_complete_group():
+    env = {
+        "TRDR_FORM4_DISCOVERY_CIK": "320193",
+        "TRDR_FORM4_DISCOVERY_INSTRUMENT_ID": "AAPL",
+        "TRDR_SEC_USER_AGENT": "trdr test contact@example.org",
+        "TRDR_FORM4_DISCOVERY_LIMIT": "10",
+    }
+    schedules = altdata_schedules(env)
+    assert schedules[0].job_type == "ingest-form4-discovery"
+    assert schedules[0].payload == {
+        "cik": "320193",
+        "instrument_id": "AAPL",
+        "limit": 10,
+    }
+    with pytest.raises(ValueError, match="CIK"):
+        altdata_schedules({"TRDR_FORM4_DISCOVERY_CIK": "320193"})
+
+
 def test_congress_schedule_requires_source_credentials():
     env = {
         "TRDR_CONGRESS_INSTRUMENT_ID": "MACRO:CONGRESS",
