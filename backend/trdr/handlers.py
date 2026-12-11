@@ -9,7 +9,7 @@ from trdr.clock import Clock
 from trdr.ingest.observations import ingest_normalized_rows
 from trdr.jobs import Job
 from trdr.marketdata import AlpacaDataClient, BarStore, ingest_bars
-from trdr.sources.apify import ingest_apify_mentions
+from trdr.sources.apify import ingest_apify_companies, ingest_apify_mentions
 from trdr.sources.congress import ingest_congress
 from trdr.sources.form4 import normalize_form4
 
@@ -63,6 +63,7 @@ def make_altdata_handlers(
     form4_source: Any | None = None,
     congress_source: Any | None = None,
     apify_client: Any | None = None,
+    knowledge: Any | None = None,
 ) -> dict[str, Any]:
     """Handlers for Form 4, congressional disclosures and Apify actors."""
 
@@ -141,6 +142,24 @@ def make_altdata_handlers(
             return {"inserted": inserted}
 
         handlers["ingest-apify-mentions"] = ingest_apify_handler
+
+    if apify_client is not None and knowledge is not None:
+
+        def ingest_apify_companies_handler(job: Job) -> dict[str, int]:
+            payload = job.payload
+            if "actor_id" not in payload:
+                raise ValueError("ingest-apify-companies payload missing actor_id")
+            notes = ingest_apify_companies(
+                knowledge,
+                apify_client,
+                str(payload["actor_id"]),
+                payload.get("input", {}),
+                available_at=clock.now(),
+                topic_prefix=str(payload.get("topic_prefix", "crunchbase")),
+            )
+            return {"notes": notes}
+
+        handlers["ingest-apify-companies"] = ingest_apify_companies_handler
 
     return handlers
 

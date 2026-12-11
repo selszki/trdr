@@ -7,6 +7,7 @@ company profiles are research context, not price signals.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
@@ -290,5 +291,47 @@ def ingest_apify_mentions(
     )
 
 
-def apify_company_note_body(profile: Mapping[str, str]) -> str:
+def apify_company_note_body(profile: Mapping[str, Any]) -> str:
     return json.dumps(dict(profile), sort_keys=True, separators=(",", ":"))
+
+
+def ingest_apify_companies(
+    knowledge: Any,
+    client: ApifyClient,
+    actor_id: str,
+    input_data: Mapping[str, Any],
+    *,
+    available_at: datetime,
+    topic_prefix: str = "crunchbase",
+    wait_seconds: int = 120,
+    limit: int = 1000,
+    actor: str = "apify",
+) -> int:
+    """Run a company actor and write one hashed knowledge note per company."""
+
+    result = client.run_actor(
+        actor_id, input_data, wait_seconds=wait_seconds, limit=limit
+    )
+    profiles = company_profiles(result["items"])
+    for index, profile in enumerate(profiles):
+        body = dict(profile)
+        body["provenance"] = {
+            "actor_id": actor_id,
+            "run_id": result["run_id"],
+            "dataset_id": result["dataset_id"],
+        }
+        note_id = "note-" + hashlib.sha256(
+            f"apify:{result['run_id']}:{profile['name']}".encode()
+        ).hexdigest()[:24]
+        knowledge.add_note(
+            topic=f"{topic_prefix}: {profile['name']}",
+            body=apify_company_note_body(body),
+            label="fact",
+            evidence_ids=(
+                f"apify:{result['run_id']}:{result['dataset_id']}:{index}",
+            ),
+            available_at=available_at,
+            note_id=note_id,
+            actor=actor,
+        )
+    return len(profiles)

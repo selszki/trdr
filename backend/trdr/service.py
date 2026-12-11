@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import time
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 import psycopg
 
@@ -27,6 +28,7 @@ from trdr.sources.congress import CongressDisclosureSource
 from trdr.sources.form4 import Form4Source
 from trdr.store import ObservationStore
 from trdr.jobs import JobQueue
+from trdr.knowledge import KnowledgeStore
 from trdr.marketdata import AlpacaDataClient, BarStore
 from trdr.migrations import apply_migrations
 from trdr.oms import OrderManager
@@ -71,6 +73,7 @@ def build_runtime(
         raise RuntimeError("live trading requires TRDR_ENABLE_LIVE=1")
 
     clock = clock or SystemClock()
+    configured_schedules = altdata_schedules(os.environ)
     conn = psycopg.connect(config.database_dsn)
     apply_migrations(conn)
 
@@ -104,6 +107,7 @@ def build_runtime(
                 if os.getenv("APIFY_TOKEN")
                 else None
             ),
+            knowledge=KnowledgeStore(conn, clock),
         )
     )
     if data_client is not None:
@@ -115,9 +119,14 @@ def build_runtime(
     reconcile_seconds = int(
         os.getenv("TRDR_RECONCILE_SECONDS", str(DEFAULT_RECONCILE_SECONDS))
     )
-    scheduler = Scheduler(
-        queue, [Schedule("reconcile", reconcile_seconds)], clock
-    )
+    schedules = [Schedule("reconcile", reconcile_seconds)]
+    for schedule in configured_schedules:
+        if schedule.job_type not in handlers:
+            raise RuntimeError(
+                f"{schedule.job_type} is scheduled but its handler is not configured"
+            )
+        schedules.append(schedule)
+    scheduler = Scheduler(queue, schedules, clock)
     worker = Worker(
         queue,
         handlers,
@@ -176,6 +185,139 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         runtime.close()
     return 0
+
+
+def altdata_schedules(
+    env: Mapping[str, str] | None = None,
+) -> list[Schedule]:
+    """Build schedules from env; an incomplete group fails closed."""
+
+    values = os.environ if env is None else env
+
+    def get(name: str) -> str:
+        return (values.get(name) or "").strip()
+
+    schedules: list[Schedule] = []
+
+    form4 = (
+        get("TRDR_FORM4_URL"),
+        get("TRDR_FORM4_INSTRUMENT_ID"),
+        get("TRDR_FORM4_FILED_DATE"),
+    )
+    if any(form4):
+        if not all(form4) or not get("TRDR_SEC_USER_AGENT"):
+            raise ValueError(
+                "form4 schedule requires URL, INSTRUMENT_ID, FILED_DATE "
+                "and TRDR_SEC_USER_AGENT"
+            )
+        payload: dict[str, Any] = {
+            "url": form4[0],
+            "instrument_id": form4[1],
+            "filed_date": form4[2],
+        }
+        if get("TRDR_FORM4_ACCESSION"):
+            payload["accession"] = get("TRDR_FORM4_ACCESSION")
+        schedules.append(
+            Schedule(
+                "ingest-form4",
+                _interval(values, "TRDR_FORM4_INTERVAL_SECONDS", 86_400),
+                payload,
+            )
+        )
+
+    congress_instrument = get("TRDR_CONGRESS_INSTRUMENT_ID")
+    if congress_instrument or get("TRDR_CONGRESS_INTERVAL_SECONDS"):
+        if (
+            not congress_instrument
+            or not get("TRDR_CONGRESS_BASE_URL")
+            or not get("TRDR_CONGRESS_API_KEY")
+        ):
+            raise ValueError(
+                "congress schedule requires INSTRUMENT_ID, BASE_URL and API_KEY"
+            )
+        schedules.append(
+            Schedule(
+                "ingest-congress",
+                _interval(values, "TRDR_CONGRESS_INTERVAL_SECONDS", 86_400),
+                {
+                    "instrument_id": congress_instrument,
+                    "chamber": get("TRDR_CONGRESS_CHAMBER") or "house",
+                },
+            )
+        )
+
+    actor = get("TRDR_APIFY_ACTOR_ID")
+    if actor:
+        for name in (
+            "TRDR_APIFY_PLATFORM",
+            "TRDR_APIFY_QUERY",
+            "TRDR_APIFY_INSTRUMENT_ID",
+            "APIFY_TOKEN",
+        ):
+            if not get(name):
+                raise ValueError(f"apify mentions schedule requires {name}")
+        schedules.append(
+            Schedule(
+                "ingest-apify-mentions",
+                _interval(values, "TRDR_APIFY_INTERVAL_SECONDS", 3_600),
+                {
+                    "actor_id": actor,
+                    "platform": get("TRDR_APIFY_PLATFORM"),
+                    "query": get("TRDR_APIFY_QUERY"),
+                    "instrument_id": get("TRDR_APIFY_INSTRUMENT_ID"),
+                    "input": _json_input(values, "TRDR_APIFY_INPUT_JSON"),
+                },
+            )
+        )
+
+    company_actor = get("TRDR_APIFY_COMPANIES_ACTOR_ID")
+    if company_actor or get("TRDR_APIFY_COMPANIES_INTERVAL_SECONDS"):
+        if not company_actor or not get("APIFY_TOKEN"):
+            raise ValueError(
+                "apify companies schedule requires ACTOR_ID and APIFY_TOKEN"
+            )
+        schedules.append(
+            Schedule(
+                "ingest-apify-companies",
+                _interval(values, "TRDR_APIFY_COMPANIES_INTERVAL_SECONDS", 86_400),
+                {
+                    "actor_id": company_actor,
+                    "topic_prefix": get("TRDR_APIFY_COMPANIES_TOPIC")
+                    or "crunchbase",
+                    "input": _json_input(values, "TRDR_APIFY_COMPANIES_INPUT_JSON"),
+                },
+            )
+        )
+
+    return schedules
+
+
+def _interval(
+    values: Mapping[str, str], name: str, default: int
+) -> int:
+    raw = (values.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be an integer") from None
+    if value <= 0:
+        raise ValueError(f"{name} must be positive")
+    return value
+
+
+def _json_input(values: Mapping[str, str], name: str) -> dict[str, Any]:
+    raw = (values.get(name) or "").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be valid JSON") from None
+    if not isinstance(parsed, dict):
+        raise ValueError(f"{name} must be a JSON object")
+    return parsed
 
 
 def _unconfigured_paper_price(symbol: str) -> Decimal:

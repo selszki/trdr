@@ -75,6 +75,25 @@ class FakeApifyClient:
         }
 
 
+class FakeCompaniesClient:
+    def run_actor(self, actor_id, input_data, *, wait_seconds=120, limit=1000):
+        return {
+            "run_id": "run1",
+            "status": "SUCCEEDED",
+            "dataset_id": "ds1",
+            "items": [{"company_name": "Helion", "website": "https://helionenergy.com"}],
+        }
+
+
+class FakeKnowledge:
+    def __init__(self):
+        self.calls = []
+
+    def add_note(self, **values):
+        self.calls.append(values)
+        return values["note_id"]
+
+
 def make_job(**payload):
     return Job(
         id=1,
@@ -138,6 +157,21 @@ def test_apify_handler_stores_mentions():
     )
     assert handlers["ingest-apify-mentions"](job) == {"inserted": 1}
     assert store.observations[0].metric == "apify:twitter:mentions"
+
+
+def test_apify_companies_handler_writes_knowledge_notes():
+    knowledge = FakeKnowledge()
+    handlers = make_altdata_handlers(
+        store=FakeStore(),
+        clock=FixedClock(NOW),
+        apify_client=FakeCompaniesClient(),
+        knowledge=knowledge,
+    )
+    assert handlers["ingest-apify-companies"](make_job(actor_id="owner/crunchbase")) == {
+        "notes": 1
+    }
+    assert knowledge.calls[0]["topic"] == "crunchbase: Helion"
+    assert knowledge.calls[0]["evidence_ids"] == ("apify:run1:ds1:0",)
 
 
 def test_altdata_handlers_reject_incomplete_payloads():

@@ -87,6 +87,20 @@ def test_calibration_upserts_one_row_per_signal(knowledge):
     assert count == 1
 
 
+def test_repeating_a_deterministic_note_id_is_idempotent(knowledge):
+    values = dict(
+        topic="AAPL",
+        body="Stable note",
+        label="fact",
+        available_at=NOW,
+        note_id="note-fixed",
+    )
+    first = knowledge.add_note(**values)
+    second = knowledge.add_note(**values)
+    assert first == second
+    assert len(knowledge.notes()) == 1
+
+
 def test_knowledge_inputs_are_validated(knowledge):
     with pytest.raises(ValueError, match="statement"):
         knowledge.add_hypothesis("")

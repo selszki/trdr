@@ -6,6 +6,7 @@ from trdr.sources.apify import (
     ApifyClient,
     ApifyError,
     company_profiles,
+    ingest_apify_companies,
     normalize_apify_mentions,
 )
 
@@ -115,3 +116,56 @@ def test_actor_and_limit_inputs_are_validated():
         apify.run_actor("bad", {})
     with pytest.raises(ValueError, match="limit"):
         apify.run_actor("owner/actor", {}, limit=0)
+
+
+class FakeCompanyClient:
+    def run_actor(self, actor_id, input_data, *, wait_seconds=120, limit=1000):
+        return {
+            "run_id": "run1",
+            "status": "SUCCEEDED",
+            "dataset_id": "ds1",
+            "items": [
+                {
+                    "company_name": "Helion",
+                    "website": "https://helionenergy.com",
+                    "total_funding": "$500M",
+                }
+            ],
+        }
+
+
+class FakeKnowledge:
+    def __init__(self):
+        self.calls = []
+
+    def add_note(self, **values):
+        self.calls.append(values)
+        return values["note_id"]
+
+
+def test_company_actor_writes_hashed_notes_with_provenance():
+    knowledge = FakeKnowledge()
+    count = ingest_apify_companies(
+        knowledge,
+        FakeCompanyClient(),
+        "owner/crunchbase",
+        {},
+        available_at=datetime(2026, 1, 5, tzinfo=UTC),
+        topic_prefix="crunchbase",
+    )
+    assert count == 1
+    call = knowledge.calls[0]
+    assert call["topic"] == "crunchbase: Helion"
+    assert '"run_id":"run1"' in call["body"]
+    assert call["evidence_ids"] == ("apify:run1:ds1:0",)
+    assert call["note_id"].startswith("note-")
+
+    again = FakeKnowledge()
+    ingest_apify_companies(
+        again,
+        FakeCompanyClient(),
+        "owner/crunchbase",
+        {},
+        available_at=datetime(2026, 1, 5, tzinfo=UTC),
+    )
+    assert again.calls[0]["note_id"] == call["note_id"]

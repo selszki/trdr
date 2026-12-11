@@ -148,7 +148,8 @@ class KnowledgeStore:
             """INSERT INTO knowledge_notes
                (note_id, instrument_id, topic, body, label, evidence_ids, model_id,
                 prompt_version, payload_hash, available_at, created_at)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (note_id) DO NOTHING""",
             (
                 identifier,
                 instrument_id,
