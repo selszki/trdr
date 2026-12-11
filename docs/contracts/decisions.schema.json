@@ -263,6 +263,20 @@
           "title": "Asset Class",
           "type": "string"
         },
+        "borrow_rate": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Borrow Rate"
+        },
         "instrument_id": {
           "minLength": 1,
           "title": "Instrument Id",
@@ -278,6 +292,11 @@
           "title": "Liquid",
           "type": "boolean"
         },
+        "marginable": {
+          "default": false,
+          "title": "Marginable",
+          "type": "boolean"
+        },
         "schema_version": {
           "const": 1,
           "default": 1,
@@ -289,6 +308,11 @@
           "minLength": 1,
           "title": "Sector",
           "type": "string"
+        },
+        "shortable": {
+          "default": false,
+          "title": "Shortable",
+          "type": "boolean"
         },
         "symbol": {
           "minLength": 1,
@@ -489,6 +513,15 @@
           "default": 1,
           "title": "Schema Version",
           "type": "integer"
+        },
+        "side": {
+          "default": "long",
+          "enum": [
+            "long",
+            "short"
+          ],
+          "title": "Side",
+          "type": "string"
         }
       },
       "required": [
@@ -665,6 +698,11 @@
     "RiskPolicy": {
       "additionalProperties": false,
       "properties": {
+        "allow_short": {
+          "default": false,
+          "title": "Allow Short",
+          "type": "boolean"
+        },
         "allowed_instrument_ids": {
           "items": {
             "minLength": 1,
@@ -728,6 +766,14 @@
           "le": 1,
           "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
           "title": "Max Drawdown Fraction",
+          "type": "string"
+        },
+        "max_gross_leverage": {
+          "default": "2",
+          "ge": 1,
+          "le": 4,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Gross Leverage",
           "type": "string"
         },
         "max_order_notional": {
@@ -805,6 +851,14 @@
           "default": 1,
           "title": "Schema Version",
           "type": "integer"
+        },
+        "short_margin_fraction": {
+          "default": "0.5",
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Short Margin Fraction",
+          "type": "string"
         },
         "version": {
           "minimum": 1,
@@ -908,6 +962,14 @@
           "title": "Intent Id",
           "type": "string"
         },
+        "leverage": {
+          "default": "1",
+          "ge": 1,
+          "le": 4,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Leverage",
+          "type": "string"
+        },
         "market_data_at": {
           "format": "date-time",
           "title": "Market Data At",
@@ -949,7 +1011,9 @@
         "side": {
           "enum": [
             "buy",
-            "sell"
+            "sell",
+            "short",
+            "cover"
           ],
           "title": "Side",
           "type": "string"

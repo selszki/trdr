@@ -228,6 +228,51 @@ def test_execution_slippage_mark_loss_counts_against_limits_without_double_cash_
     assert decision.projected_cash == Decimal('898')
 
 
+def test_shorting_requires_policy_and_instrument_flags():
+    i, _, _, _ = inputs()
+    assert 'short_not_allowed' in evaluate(intent={'side': 'short'}).reasons
+
+    decision = evaluate(intent={'side': 'short'}, policy={'allow_short': True})
+    assert 'instrument_not_shortable' in decision.reasons
+
+    shortable = i.instrument.model_copy(update={'shortable': True})
+    decision = evaluate(
+        intent={'side': 'short', 'instrument': shortable},
+        policy={'allow_short': True},
+    )
+    assert 'instrument_not_marginable' in decision.reasons
+
+    marginable = shortable.model_copy(update={'marginable': True})
+    decision = evaluate(
+        intent={'side': 'short', 'instrument': marginable},
+        policy={'allow_short': True},
+    )
+    assert decision.approved, decision.reasons
+
+
+def test_leverage_limit_denies():
+    decision = evaluate(intent={'leverage': Decimal('3')})
+    assert 'leverage_limit' in decision.reasons
+
+
+def test_covering_requires_a_short_position():
+    i, _, c, _ = inputs()
+    instrument = i.instrument.model_copy(update={'shortable': True, 'marginable': True})
+    short = Position(instrument=instrument, quantity='1', market_price='10', cost_basis='10', side='short')
+    decision = evaluate(
+        intent={'side': 'cover', 'instrument': instrument},
+        portfolio={'cash': Decimal('990'), 'positions': (short,)},
+        policy={'allow_short': True},
+    )
+    assert 'insufficient_position' in decision.reasons
+
+
+def test_short_margin_fraction_is_validated_when_shorts_are_allowed():
+    decision = evaluate(policy={'allow_short': True, 'short_margin_fraction': Decimal('0')})
+    assert not decision.approved
+    assert 'policy_invalid' in decision.reasons
+
+
 def _shift_inputs_to(at):
     i, p, c, e = inputs()
     shift = at - NOW

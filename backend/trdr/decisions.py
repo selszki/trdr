@@ -44,6 +44,9 @@ class Instrument(DecisionContract):
     active: bool = True
     liquid: bool = True
     leveraged: bool = False
+    shortable: bool = False
+    marginable: bool = False
+    borrow_rate: Amount | None = None
 
 
 class Evidence(DecisionContract):
@@ -68,7 +71,8 @@ class TradeIntent(DecisionContract):
     instrument: Instrument
     sleeve: Literal['fundamental', 'tactical', 'protection']
     horizon: Literal['intraday', 'swing', 'position'] = 'position'
-    side: Literal['buy', 'sell']
+    side: Literal['buy', 'sell', 'short', 'cover']
+    leverage: Annotated[Decimal, BeforeValidator(exact_decimal), Field(ge=1, le=4)] = Decimal('1')
     quantity: PositiveAmount
     reference_price: PositiveAmount
     estimated_cost: Amount = Decimal('0')
@@ -112,10 +116,15 @@ class Position(DecisionContract):
     quantity: Amount
     market_price: PositiveAmount
     cost_basis: Amount
+    side: Literal['long', 'short'] = 'long'
+
+    @property
+    def signed_quantity(self) -> Decimal:
+        return -self.quantity if self.side == 'short' else self.quantity
 
     @property
     def market_value(self) -> Decimal:
-        return self.quantity * self.market_price
+        return self.signed_quantity * self.market_price
 
 
 class PortfolioSnapshot(DecisionContract):
@@ -164,6 +173,9 @@ class RiskPolicy(DecisionContract):
     max_data_age_seconds: Annotated[int, Field(ge=1)]
     max_portfolio_age_seconds: Annotated[int, Field(ge=1)]
     approval_ttl_seconds: Annotated[int, Field(ge=1, le=300)]
+    allow_short: bool = False
+    max_gross_leverage: Annotated[Decimal, BeforeValidator(exact_decimal), Field(ge=1, le=4)] = Decimal('2')
+    short_margin_fraction: Fraction = Decimal('0.5')
 
     @model_validator(mode='after')
     def complete_universe(self) -> Self:
@@ -173,6 +185,8 @@ class RiskPolicy(DecisionContract):
             raise ValueError('market window must open before close')
         if not self.market_weekdays or len(set(self.market_weekdays)) != len(self.market_weekdays):
             raise ValueError('explicit unique market weekdays required')
+        if self.allow_short and self.short_margin_fraction <= 0:
+            raise ValueError('short margin fraction must be positive when shorts are allowed')
         return self
 
 

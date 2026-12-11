@@ -50,6 +50,9 @@ export type Instrument = {
   readonly active?: boolean;
   readonly liquid?: boolean;
   readonly leveraged?: boolean;
+  readonly shortable?: boolean;
+  readonly marginable?: boolean;
+  readonly borrow_rate?: string | null;
 }
 
 export type OrderEvent = {
@@ -82,6 +85,7 @@ export type Position = {
   readonly quantity: string;
   readonly market_price: string;
   readonly cost_basis: string;
+  readonly side?: "long" | "short";
 }
 
 export type Reconciliation = {
@@ -134,6 +138,9 @@ export type RiskPolicy = {
   readonly max_data_age_seconds: number;
   readonly max_portfolio_age_seconds: number;
   readonly approval_ttl_seconds: number;
+  readonly allow_short?: boolean;
+  readonly max_gross_leverage?: string;
+  readonly short_margin_fraction?: string;
 }
 
 export type TradeIntent = {
@@ -142,7 +149,8 @@ export type TradeIntent = {
   readonly instrument: Instrument;
   readonly sleeve: "fundamental" | "tactical" | "protection";
   readonly horizon?: "intraday" | "swing" | "position";
-  readonly side: "buy" | "sell";
+  readonly side: "buy" | "sell" | "short" | "cover";
+  readonly leverage?: string;
   readonly quantity: string;
   readonly reference_price: string;
   readonly estimated_cost?: string;

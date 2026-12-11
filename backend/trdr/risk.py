@@ -121,6 +121,14 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
         deny('instrument_not_allowed')
     if not intent.instrument.active or not intent.instrument.liquid or intent.instrument.leveraged:
         deny('instrument_ineligible')
+    if intent.side in ('short', 'cover') and not policy.allow_short:
+        deny('short_not_allowed')
+    if intent.side == 'short' and not intent.instrument.shortable:
+        deny('instrument_not_shortable')
+    if intent.side == 'short' and not intent.instrument.marginable:
+        deny('instrument_not_marginable')
+    if intent.leverage > policy.max_gross_leverage:
+        deny('leverage_limit')
     if intent.instrument.sector == 'unknown' and intent.instrument.asset_class != 'crypto':
         deny('instrument_identity_unknown')
     if intent.market_data_at > now or intent.market_data_available_at > now:
@@ -162,12 +170,16 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
 
     identities = {}
     exposures = {}
-    owned = {}
+    long_qty = {}
+    short_qty = {}
     for position in portfolio.positions:
         key = position.instrument.instrument_id
         identities[key] = position.instrument
-        exposures[key] = position.market_value
-        owned[key] = position.quantity
+        exposures[key] = abs(position.market_value)
+        if position.side == 'short':
+            short_qty[key] = short_qty.get(key, ZERO) + position.quantity
+        else:
+            long_qty[key] = long_qty.get(key, ZERO) + position.quantity
         if position.instrument.sector == 'unknown' and position.instrument.asset_class != 'crypto':
             deny('portfolio_identity_unknown')
     if intent.instrument.instrument_id in identities and identities[intent.instrument.instrument_id] != intent.instrument:
@@ -177,6 +189,7 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
     reserved_cost = ZERO
     reserved_valuation_loss = ZERO
     reserved_sell = {}
+    reserved_cover = {}
     valid_pending = []
     for raw in pending:
         try:
@@ -185,9 +198,15 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             deny('pending_invalid')
             continue
         key = item.instrument.instrument_id
-        if (item.mode != 'replay' or item.expires_at <= now or item.created_at > now
+        if (item.mode != policy.mode or item.expires_at <= now or item.created_at > now
                 or key not in policy.allowed_instrument_ids or not item.instrument.active
                 or not item.instrument.liquid or item.instrument.leveraged):
+            deny('pending_invalid')
+        if item.side in ('short', 'cover') and not policy.allow_short:
+            deny('pending_invalid')
+        if item.side == 'short' and (not item.instrument.shortable or not item.instrument.marginable):
+            deny('pending_invalid')
+        if item.leverage > policy.max_gross_leverage:
             deny('pending_invalid')
         if key in identities and identities[key] != item.instrument:
             deny('portfolio_identity_conflict')
@@ -197,12 +216,22 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
         reserved_valuation_loss += item.expected_valuation_loss
         if item.side == 'buy':
             reserved_cash += item.notional + item.estimated_cost
-            exposures[key] = exposures.get(key,ZERO) + item.notional
+            exposures[key] = exposures.get(key, ZERO) + item.notional
+        elif item.side == 'short':
+            reserved_cash += item.notional * policy.short_margin_fraction + item.estimated_cost
+            exposures[key] = exposures.get(key, ZERO) + item.notional
+        elif item.side == 'sell':
+            reserved_sell[key] = reserved_sell.get(key, ZERO) + item.quantity
+            exposures[key] = max(ZERO, exposures.get(key, ZERO) - item.notional)
         else:
-            reserved_sell[key] = reserved_sell.get(key,ZERO) + item.quantity
+            reserved_cover[key] = reserved_cover.get(key, ZERO) + item.quantity
+            reserved_cash += item.notional + item.estimated_cost
+            exposures[key] = max(ZERO, exposures.get(key, ZERO) - item.notional)
     if len({item.intent_id for item in valid_pending}) != len(valid_pending):
         deny('pending_duplicate')
-    if any(quantity > owned.get(key,ZERO) for key,quantity in reserved_sell.items()):
+    if any(quantity > long_qty.get(key, ZERO) for key, quantity in reserved_sell.items()):
+        deny('pending_position_invalid')
+    if any(quantity > short_qty.get(key, ZERO) for key, quantity in reserved_cover.items()):
         deny('pending_position_invalid')
     if any(t > now for t in portfolio.order_times):
         deny('portfolio_future')
@@ -216,14 +245,20 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
     projected_cash = portfolio.cash - reserved_cash
     if intent.side == 'buy':
         projected_cash -= intent.notional + intent.estimated_cost
-        exposures[key] = exposures.get(key,ZERO) + intent.notional
-    else:
-        if intent.quantity + reserved_sell.get(key,ZERO) > owned.get(key,ZERO):
+        exposures[key] = exposures.get(key, ZERO) + intent.notional
+    elif intent.side == 'short':
+        projected_cash -= intent.notional * policy.short_margin_fraction + intent.estimated_cost
+        exposures[key] = exposures.get(key, ZERO) + intent.notional
+    elif intent.side == 'sell':
+        if intent.quantity + reserved_sell.get(key, ZERO) > long_qty.get(key, ZERO):
             deny('insufficient_position')
         projected_cash += intent.notional - intent.estimated_cost
-        existing = next((p for p in portfolio.positions if p.instrument.instrument_id == key),None)
-        reduction = intent.quantity * existing.market_price if existing is not None else ZERO
-        exposures[key] = max(ZERO, exposures.get(key,ZERO)-reduction)
+        exposures[key] = max(ZERO, exposures.get(key, ZERO) - intent.notional)
+    else:
+        if intent.quantity + reserved_cover.get(key, ZERO) > short_qty.get(key, ZERO):
+            deny('insufficient_position')
+        projected_cash -= intent.notional + intent.estimated_cost
+        exposures[key] = max(ZERO, exposures.get(key, ZERO) - intent.notional)
     equity = portfolio.equity
     projected_equity = equity - reserved_cost - intent.estimated_cost - reserved_valuation_loss - intent.expected_valuation_loss
     if equity <= ZERO or projected_equity <= ZERO:
@@ -250,6 +285,8 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             deny('sector_exposure_limit')
         if sum(exposures.values(),ZERO) / projected_equity > policy.max_total_exposure_fraction:
             deny('total_exposure_limit')
+        if sum(exposures.values(), ZERO) > projected_equity * policy.max_gross_leverage:
+            deny('gross_leverage_limit')
     if projected_cash < ZERO:
         deny('insufficient_cash')
     return result(policy.approval_ttl_seconds if not reasons else 0, projected_cash)

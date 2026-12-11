@@ -62,6 +62,8 @@ class ResearchPipeline:
                     )
                 ),
                 available_at=available_at,
+                model_id=getattr(self.source, "model_id", None),
+                prompt_version=getattr(self.source, "prompt_version", None),
                 actor=self.actor,
             )
         return ResearchOutcome(

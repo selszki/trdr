@@ -98,3 +98,20 @@ def test_action_card_sleeve_must_match_intent():
     with pytest.raises(ValidationError):
         d.IdeaCard(idea_id='bad-sleeve',sleeve='tactical',intent=intent,thesis='Fixture',opposing_case='Fixture',
                    invalidation='Fixture',alternatives=('Hold',),evidence=(),residual_risk='Fixture')
+
+
+def test_short_position_has_signed_market_value_and_reduces_equity():
+    d = import_module('trdr.decisions')
+    now = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    instrument = d.Instrument(**instrument_data(), shortable=True, marginable=True)
+    short = d.Position(
+        instrument=instrument, quantity='2', market_price='10', cost_basis='20',
+        side='short',
+    )
+    assert short.signed_quantity == Decimal('-2')
+    assert short.market_value == Decimal('-20')
+    portfolio = d.PortfolioSnapshot(
+        snapshot_id='s1', as_of=now, cash='100', positions=(short,),
+        day_start_equity='100', peak_equity='100',
+    )
+    assert portfolio.equity == Decimal('80')
