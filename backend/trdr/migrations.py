@@ -124,6 +124,34 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX audit_log_created_idx ON audit_log (created_at)",
         ),
     ),
+    (
+        4,
+        (
+            # A bar is identified by its instrument, feed and market time plus a
+            # payload hash, so a corrected print is kept as a new revision
+            # rather than overwriting history.
+            """CREATE TABLE bars (
+                id BIGSERIAL PRIMARY KEY,
+                instrument_id TEXT NOT NULL REFERENCES instruments(instrument_id),
+                symbol TEXT NOT NULL,
+                timeframe TEXT NOT NULL,
+                feed TEXT NOT NULL,
+                market_at TIMESTAMPTZ NOT NULL,
+                open NUMERIC NOT NULL,
+                high NUMERIC NOT NULL,
+                low NUMERIC NOT NULL,
+                close NUMERIC NOT NULL,
+                volume NUMERIC NOT NULL CHECK (volume >= 0),
+                trade_count BIGINT CHECK (trade_count IS NULL OR trade_count >= 0),
+                vwap NUMERIC,
+                ingested_at TIMESTAMPTZ NOT NULL,
+                payload_hash CHAR(64) NOT NULL,
+                UNIQUE (instrument_id, timeframe, feed, market_at, payload_hash)
+            )""",
+            """CREATE INDEX bars_as_of_idx
+                ON bars (instrument_id, timeframe, feed, market_at, ingested_at DESC)""",
+        ),
+    ),
 )
 
 
