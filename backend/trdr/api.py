@@ -1,20 +1,70 @@
 """Read-only sourced research, synthetic replay, and owner watchlist API."""
 
-import os
 import json
-from importlib.resources import files
+import logging
+import os
+import time
 from datetime import datetime, timezone
+from importlib.resources import files
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import AwareDatetime
 
+from trdr.observability import configure_logging, new_request_id
 from trdr.store import ObservationStore
 
 
+LOGGER = logging.getLogger("trdr.api")
+
+
 def create_app(dsn: str | None = None) -> FastAPI:
+    if os.getenv("TRDR_LOG_JSON") == "1":
+        configure_logging()
     api = FastAPI(title="trdr", version="0.1.0")
     database_dsn = dsn or os.getenv("TRDR_DATABASE_DSN")
+
+    @api.middleware("http")
+    async def request_context(request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID") or new_request_id()
+        started = time.monotonic()
+        try:
+            response = await call_next(request)
+        except Exception:
+            LOGGER.exception(
+                "request failed",
+                extra={
+                    "request_id": request_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                },
+            )
+            raise
+        response.headers["X-Request-ID"] = request_id
+        LOGGER.info(
+            "request",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": round((time.monotonic() - started) * 1000, 2),
+            },
+        )
+        return response
+
+    @api.get("/healthz")
+    def healthz() -> dict:
+        if not database_dsn:
+            return {"status": "degraded", "database": "unconfigured"}
+        try:
+            with psycopg.connect(database_dsn, connect_timeout=2) as conn:
+                conn.execute("SELECT 1")
+        except Exception:
+            raise HTTPException(
+                status_code=503, detail="database unavailable"
+            ) from None
+        return {"status": "ok", "database": "ok"}
 
     @api.get("/api/v1/overview")
     def overview(as_of: AwareDatetime | None = None) -> dict:

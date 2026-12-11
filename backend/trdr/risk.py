@@ -12,6 +12,7 @@ from uuid import NAMESPACE_URL, uuid5
 from pydantic import ValidationError
 
 from trdr.decisions import Evidence, PortfolioSnapshot, RiskDecision, RiskPolicy, TradeIntent, digest
+from trdr.market_calendar import US_EQUITIES
 
 ZERO = Decimal('0')
 
@@ -36,15 +37,17 @@ def _reservation_digest(pending):
     return sha256(payload.encode()).hexdigest()
 
 
-def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_intent_ids=()) -> RiskDecision:
+def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_intent_ids=(), calendar=None) -> RiskDecision:
     """Evaluate independent hard gates against a single shared portfolio.
 
     Pending buys reserve gross cash and exposure. Pending sells reserve owned
     quantities, but never supply spendable cash or optimistic exposure relief.
-    Time windows are explicit UTC fixture windows, not exchange-calendar claims.
+    Listed-equity sessions come from the exchange calendar; the policy's UTC
+    window fields remain in the contract but do not gate equities.
     """
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError('risk evaluation requires an aware timestamp')
+    calendar = calendar or US_EQUITIES
     pending = tuple(pending)
     reasons = []
 
@@ -125,8 +128,7 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             deny('sip_feed_required')
         if (now-intent.market_data_at).total_seconds() < 900:
             deny('sip_delay_required')
-        minute = now.astimezone(timezone.utc).hour*60 + now.astimezone(timezone.utc).minute
-        if now.astimezone(timezone.utc).weekday() not in policy.market_weekdays or not policy.market_open_utc_minute <= minute < policy.market_close_utc_minute:
+        if not calendar.is_open(now):
             deny('market_closed')
     if intent.spread_bps > policy.max_spread_bps:
         deny('spread_limit')
