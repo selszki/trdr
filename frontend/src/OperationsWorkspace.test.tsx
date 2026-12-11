@@ -35,6 +35,35 @@ const costs = {
   by_instrument: { AAPL: '200' },
 }
 
+const attribution = {
+  since: '2026-01-04T15:00:00Z',
+  until: '2026-01-05T15:00:00Z',
+  rows: [
+    {
+      sleeve: 'tactical',
+      horizon: 'swing',
+      fill_count: 1,
+      notional: '200',
+      fees: '0.5',
+      slippage: '0.25',
+    },
+  ],
+}
+
+const notes = {
+  notes: [
+    {
+      note_id: 'n1',
+      instrument_id: 'AAPL',
+      topic: 'AAPL demand',
+      label: 'fact',
+      evidence_ids: ['e1'],
+      payload_hash: 'a'.repeat(64),
+      available_at: '2026-01-05T15:00:00Z',
+    },
+  ],
+}
+
 function payloadFor(url: string) {
   if (url === '/healthz') return { status: 'ok', database: 'ok' }
   if (url === '/api/v1/status') {
@@ -43,6 +72,8 @@ function payloadFor(url: string) {
   if (url.startsWith('/api/v1/orders')) return { orders: [order] }
   if (url.startsWith('/api/v1/incidents')) return { incidents: [incident] }
   if (url.startsWith('/api/v1/costs')) return costs
+  if (url.startsWith('/api/v1/attribution')) return attribution
+  if (url.startsWith('/api/v1/knowledge/notes')) return notes
   throw new Error('Unexpected URL ' + url)
 }
 
@@ -77,6 +108,14 @@ describe('operations workspace', () => {
     const costsRegion = screen.getByRole('region', { name: 'Costs' })
     expect(within(costsRegion).getAllByText('$200.00').length).toBeGreaterThan(0)
     expect(within(costsRegion).getByText('$0.50')).toBeInTheDocument()
+
+    const attributionRegion = screen.getByRole('region', { name: 'Attribution' })
+    expect(within(attributionRegion).getByText('tactical')).toBeInTheDocument()
+    expect(within(attributionRegion).getByText('swing')).toBeInTheDocument()
+
+    const knowledgeRegion = screen.getByRole('region', { name: 'Knowledge' })
+    expect(within(knowledgeRegion).getByText('AAPL demand')).toBeInTheDocument()
+    expect(within(knowledgeRegion).getByText('fact')).toBeInTheDocument()
   })
 
   it('shows an actionable error when the API is unavailable', async () => {

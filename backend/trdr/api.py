@@ -11,6 +11,7 @@ import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import AwareDatetime
 
+from trdr.attribution import attribution_report
 from trdr.costs import cost_report
 from trdr.observability import configure_logging, new_request_id
 from trdr.store import ObservationStore
@@ -166,6 +167,74 @@ def create_app(dsn: str | None = None) -> FastAPI:
             "by_instrument": {
                 key: str(value) for key, value in report.by_instrument.items()
             },
+        }
+
+    @api.get("/api/v1/attribution")
+    def attribution(
+        since: AwareDatetime | None = None, until: AwareDatetime | None = None
+    ) -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        point = until or datetime.now(timezone.utc)
+        start = since or point - timedelta(days=1)
+        if start > point:
+            raise HTTPException(
+                status_code=422, detail="since must not follow until"
+            )
+        with psycopg.connect(database_dsn) as conn:
+            rows = attribution_report(conn, since=start, until=point)
+        return {
+            "since": start.isoformat(),
+            "until": point.isoformat(),
+            "rows": [
+                {
+                    "sleeve": row.sleeve,
+                    "horizon": row.horizon,
+                    "fill_count": row.fill_count,
+                    "notional": str(row.notional),
+                    "fees": str(row.fees),
+                    "slippage": str(row.slippage),
+                }
+                for row in rows
+            ],
+        }
+
+    @api.get("/api/v1/knowledge/notes")
+    def knowledge_notes(
+        instrument_id: str | None = None, limit: int = 50
+    ) -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        if not 1 <= limit <= 500:
+            raise HTTPException(
+                status_code=422, detail="limit must be between 1 and 500"
+            )
+        params: list[object] = []
+        where = ""
+        if instrument_id is not None:
+            where = "WHERE instrument_id = %s"
+            params.append(instrument_id)
+        params.append(limit)
+        query = f"""SELECT note_id, instrument_id, topic, label, evidence_ids,
+                           payload_hash, available_at
+                    FROM knowledge_notes
+                    {where}
+                    ORDER BY available_at DESC LIMIT %s"""
+        with psycopg.connect(database_dsn) as conn:
+            rows = conn.execute(query, params).fetchall()
+        return {
+            "notes": [
+                {
+                    "note_id": row[0],
+                    "instrument_id": row[1],
+                    "topic": row[2],
+                    "label": row[3],
+                    "evidence_ids": row[4],
+                    "payload_hash": row[5],
+                    "available_at": row[6].isoformat(),
+                }
+                for row in rows
+            ]
         }
 
     @api.get("/api/v1/orders")

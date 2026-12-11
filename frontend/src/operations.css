@@ -108,6 +108,39 @@
   overflow-wrap: anywhere;
   margin: 6px 0 0;
 }
+.ops-attribution-row {
+  min-width: 620px;
+  grid-template-columns: 1.2fr 1fr .5fr 1fr 1fr 1fr;
+}
+.ops-notes {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.ops-notes li {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  max-width: none;
+}
+.ops-notes li > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ops-notes li > div strong {
+  color: var(--ice);
+}
+.ops-notes li > time {
+  color: var(--muted);
+  font-size: 10px;
+}
+.ops-notes li > p {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 6px 0 0;
+}
 @media (max-width: 640px) {
   .ops-summary {
     grid-template-columns: repeat(2, 1fr);

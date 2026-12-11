@@ -34,12 +34,31 @@ type Costs = {
   slippage: string
   by_instrument: Record<string, string>
 }
+type AttributionRow = {
+  sleeve: string
+  horizon: string
+  fill_count: number
+  notional: string
+  fees: string
+  slippage: string
+}
+type KnowledgeNote = {
+  note_id: string
+  instrument_id: string | null
+  topic: string
+  label: string
+  evidence_ids: string[]
+  payload_hash: string
+  available_at: string
+}
 type Operations = {
   health: Health
   status: Status
   orders: Order[]
   incidents: Incident[]
   costs: Costs
+  attribution: AttributionRow[]
+  notes: KnowledgeNote[]
 }
 
 function time(value: string): string {
@@ -80,15 +99,19 @@ function useOperations(refresh: number) {
     setError(false)
     const now = new Date()
     const since = new Date(now.getTime() - 86_400_000)
+    const window =
+      'since=' +
+      encodeURIComponent(since.toISOString()) +
+      '&until=' +
+      encodeURIComponent(now.toISOString())
     const urls = [
       '/healthz',
       '/api/v1/status',
       '/api/v1/orders?limit=50',
       '/api/v1/incidents?limit=50',
-      '/api/v1/costs?since=' +
-        encodeURIComponent(since.toISOString()) +
-        '&until=' +
-        encodeURIComponent(now.toISOString()),
+      '/api/v1/costs?' + window,
+      '/api/v1/attribution?' + window,
+      '/api/v1/knowledge/notes?limit=20',
     ]
     Promise.all(urls.map((url) => fetch(url, { signal: controller.signal })))
       .then((responses) => {
@@ -97,7 +120,7 @@ function useOperations(refresh: number) {
         }
         return Promise.all(responses.map((response) => response.json()))
       })
-      .then(([health, status, orders, incidents, costs]) => {
+      .then(([health, status, orders, incidents, costs, attribution, notes]) => {
         if (controller.signal.aborted) return
         setData({
           health: health as Health,
@@ -105,6 +128,8 @@ function useOperations(refresh: number) {
           orders: (orders as { orders: Order[] }).orders,
           incidents: (incidents as { incidents: Incident[] }).incidents,
           costs: costs as Costs,
+          attribution: (attribution as { rows: AttributionRow[] }).rows,
+          notes: (notes as { notes: KnowledgeNote[] }).notes,
         })
       })
       .catch((caught: unknown) => {
@@ -302,6 +327,67 @@ export function OperationsWorkspace() {
                   ),
                 )}
               </div>
+            )}
+          </section>
+
+          <section className="decision-panel" aria-label="Attribution">
+            <div className="decision-section-head">
+              <h2>Attribution</h2>
+              <span className="muted">Net of costs</span>
+            </div>
+            {data.attribution.length === 0 ? (
+              <p className="ops-empty">No fills in the window.</p>
+            ) : (
+              <div className="ops-table">
+                <div className="ops-row ops-attribution-row ops-labels">
+                  <span>Sleeve</span>
+                  <span>Horizon</span>
+                  <span>Fills</span>
+                  <span>Notional</span>
+                  <span>Fees</span>
+                  <span>Slippage</span>
+                </div>
+                {data.attribution.map((row) => (
+                  <div
+                    className="ops-row ops-attribution-row"
+                    key={row.sleeve + row.horizon}
+                  >
+                    <strong>{row.sleeve}</strong>
+                    <span>{row.horizon}</span>
+                    <span>{row.fill_count}</span>
+                    <span>{money(row.notional)}</span>
+                    <span>{money(row.fees)}</span>
+                    <span>{money(row.slippage)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="decision-panel" aria-label="Knowledge">
+            <div className="decision-section-head">
+              <h2>Knowledge</h2>
+              <span className="muted">{data.notes.length} recent notes</span>
+            </div>
+            {data.notes.length === 0 ? (
+              <p className="ops-empty">No knowledge notes recorded.</p>
+            ) : (
+              <ul className="ops-notes">
+                {data.notes.map((note) => (
+                  <li key={note.note_id}>
+                    <div>
+                      <Badge ok={note.label === 'fact'}>{note.label}</Badge>
+                      <strong>{note.topic}</strong>
+                    </div>
+                    <time>{time(note.available_at)}</time>
+                    <p>
+                      {note.instrument_id ?? 'Macro'} ·{' '}
+                      {note.evidence_ids.length} evidence ·{' '}
+                      {note.payload_hash.slice(0, 12)}…
+                    </p>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </>

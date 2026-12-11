@@ -23,6 +23,7 @@ def ops_dsn():
         conn.execute("DELETE FROM order_events")
         conn.execute("DELETE FROM orders")
         conn.execute("DELETE FROM incidents")
+        conn.execute("DELETE FROM knowledge_notes")
         conn.execute(
             """INSERT INTO orders
                (order_id, client_order_id, intent_id, risk_decision_id, instrument_id,
@@ -43,6 +44,14 @@ def ops_dsn():
                 slippage, filled_at)
                VALUES ('f1', 'o1', 'AAPL', 'buy', 2, 100, 0.5, 0.25, %s)""",
             (NOW,),
+        )
+        conn.execute(
+            """INSERT INTO knowledge_notes
+               (note_id, instrument_id, topic, body, label, evidence_ids,
+                payload_hash, available_at, created_at)
+               VALUES ('n1', 'AAPL', 'AAPL demand', 'Body', 'fact',
+                       ARRAY['e1']::text[], %s, %s, %s)""",
+            ("a" * 64, NOW, NOW),
         )
         conn.commit()
     return dsn
@@ -106,6 +115,32 @@ def test_costs_rejects_an_inverted_window(ops_dsn):
     assert response.status_code == 422
 
 
+def test_attribution_endpoint_groups_by_sleeve_and_horizon(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    response = client.get(
+        "/api/v1/attribution",
+        params={"since": "2026-01-05T14:00:00Z", "until": "2026-01-05T16:00:00Z"},
+    )
+    assert response.status_code == 200
+    row = response.json()["rows"][0]
+    assert row["sleeve"] == "unknown"
+    assert row["horizon"] == "position"
+    assert row["fill_count"] == 1
+    assert row["notional"] == "200"
+
+
+def test_knowledge_notes_endpoint_exposes_hashed_provenance(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    response = client.get(
+        "/api/v1/knowledge/notes", params={"instrument_id": "AAPL"}
+    )
+    assert response.status_code == 200
+    note = response.json()["notes"][0]
+    assert note["topic"] == "AAPL demand"
+    assert note["evidence_ids"] == ["e1"]
+    assert len(note["payload_hash"]) == 64
+
+
 def test_limits_are_validated(ops_dsn):
     client = TestClient(create_app(ops_dsn))
     assert client.get("/api/v1/orders", params={"limit": 0}).status_code == 422
@@ -119,3 +154,5 @@ def test_operational_routes_require_a_database(monkeypatch):
     assert client.get("/api/v1/incidents").status_code == 503
     assert client.get("/api/v1/status").status_code == 503
     assert client.get("/api/v1/costs").status_code == 503
+    assert client.get("/api/v1/attribution").status_code == 503
+    assert client.get("/api/v1/knowledge/notes").status_code == 503
