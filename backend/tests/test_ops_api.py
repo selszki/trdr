@@ -37,6 +37,13 @@ def ops_dsn():
                VALUES ('inc-1', 'reconciliation_drift', 'critical', '{"drift": []}', %s)""",
             (NOW,),
         )
+        conn.execute(
+            """INSERT INTO fills
+               (fill_id, order_id, instrument_id, side, quantity, price, fee,
+                slippage, filled_at)
+               VALUES ('f1', 'o1', 'AAPL', 'buy', 2, 100, 0.5, 0.25, %s)""",
+            (NOW,),
+        )
         conn.commit()
     return dsn
 
@@ -63,6 +70,42 @@ def test_incidents_endpoint_exposes_drift(ops_dsn):
     assert incident["detail"] == {"drift": []}
 
 
+def test_status_endpoint_summarizes_operational_state(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    response = client.get("/api/v1/status")
+    assert response.status_code == 200
+    assert response.json() == {
+        "kill_switch": False,
+        "open_orders": 1,
+        "open_incidents": 1,
+        "fills": 1,
+    }
+
+
+def test_costs_endpoint_aggregates_exact_values(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    response = client.get(
+        "/api/v1/costs",
+        params={"since": "2026-01-05T14:00:00Z", "until": "2026-01-05T16:00:00Z"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["fill_count"] == 1
+    assert body["notional"] == "200"
+    assert body["fees"] == "0.5"
+    assert body["slippage"] == "0.25"
+    assert body["by_instrument"] == {"AAPL": "200"}
+
+
+def test_costs_rejects_an_inverted_window(ops_dsn):
+    client = TestClient(create_app(ops_dsn))
+    response = client.get(
+        "/api/v1/costs",
+        params={"since": "2026-01-05T16:00:00Z", "until": "2026-01-05T14:00:00Z"},
+    )
+    assert response.status_code == 422
+
+
 def test_limits_are_validated(ops_dsn):
     client = TestClient(create_app(ops_dsn))
     assert client.get("/api/v1/orders", params={"limit": 0}).status_code == 422
@@ -74,3 +117,5 @@ def test_operational_routes_require_a_database(monkeypatch):
     client = TestClient(create_app())
     assert client.get("/api/v1/orders").status_code == 503
     assert client.get("/api/v1/incidents").status_code == 503
+    assert client.get("/api/v1/status").status_code == 503
+    assert client.get("/api/v1/costs").status_code == 503

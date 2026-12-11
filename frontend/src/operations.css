@@ -1,0 +1,115 @@
+.ops-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.ops-card {
+  border: 1px solid var(--line-bright);
+  background: linear-gradient(150deg, rgba(16, 30, 46, .96), rgba(8, 14, 24, .98));
+  padding: 16px 18px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.ops-card > span {
+  color: var(--muted);
+  font: 11px "Avenir Next", Avenir, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.ops-card > strong {
+  color: var(--ice);
+  font: 600 26px/1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.ops-card > small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.ops-card .decision-status {
+  justify-self: start;
+  font-size: 10px;
+}
+.ops-refresh {
+  justify-self: start;
+  border: 1px solid var(--line-bright);
+  background: var(--panel-2);
+  color: var(--cyan);
+  padding: 9px 16px;
+  font: 600 12px "Avenir Next", Avenir, sans-serif;
+}
+.ops-refresh:hover {
+  border-color: var(--cyan);
+}
+.ops-table {
+  margin-top: 18px;
+  overflow-x: auto;
+}
+.ops-row {
+  min-width: 760px;
+  display: grid;
+  grid-template-columns: .8fr .5fr .8fr .8fr .9fr 1.1fr 1.5fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  align-items: center;
+}
+.ops-labels {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: 10px;
+}
+.ops-row strong {
+  color: var(--ice);
+  font-weight: 600;
+}
+.ops-row time {
+  color: var(--muted);
+}
+.ops-cost-row {
+  min-width: 300px;
+  grid-template-columns: 1fr 1fr;
+}
+.ops-empty {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 18px 0 4px;
+}
+.ops-incidents {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.ops-incidents li {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  max-width: none;
+}
+.ops-incidents li > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ops-incidents li > div strong {
+  color: var(--ice);
+  text-transform: capitalize;
+}
+.ops-incidents li > time {
+  color: var(--muted);
+  font-size: 10px;
+}
+.ops-incidents li > p {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+}
+@media (max-width: 640px) {
+  .ops-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

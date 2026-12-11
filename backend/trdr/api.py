@@ -4,13 +4,14 @@ import json
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from importlib.resources import files
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import AwareDatetime
 
+from trdr.costs import cost_report
 from trdr.observability import configure_logging, new_request_id
 from trdr.store import ObservationStore
 
@@ -117,6 +118,55 @@ def create_app(dsn: str | None = None) -> FastAPI:
     def replay() -> dict:
         from trdr.demo_replay import run_demo
         return run_demo()
+
+    @api.get("/api/v1/status")
+    def status() -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        with psycopg.connect(database_dsn) as conn:
+            kill = conn.execute(
+                "SELECT engaged FROM kill_switch_state WHERE id = 1"
+            ).fetchone()
+            open_orders = conn.execute(
+                """SELECT COUNT(*) FROM orders
+                   WHERE status NOT IN ('filled', 'cancelled', 'rejected', 'expired')"""
+            ).fetchone()[0]
+            open_incidents = conn.execute(
+                "SELECT COUNT(*) FROM incidents WHERE resolved_at IS NULL"
+            ).fetchone()[0]
+            fills = conn.execute("SELECT COUNT(*) FROM fills").fetchone()[0]
+        return {
+            "kill_switch": True if kill is None else bool(kill[0]),
+            "open_orders": open_orders,
+            "open_incidents": open_incidents,
+            "fills": fills,
+        }
+
+    @api.get("/api/v1/costs")
+    def costs(
+        since: AwareDatetime | None = None, until: AwareDatetime | None = None
+    ) -> dict:
+        if not database_dsn:
+            raise HTTPException(status_code=503, detail="Database not configured")
+        point = until or datetime.now(timezone.utc)
+        start = since or point - timedelta(days=1)
+        if start > point:
+            raise HTTPException(
+                status_code=422, detail="since must not follow until"
+            )
+        with psycopg.connect(database_dsn) as conn:
+            report = cost_report(conn, since=start, until=point)
+        return {
+            "since": start.isoformat(),
+            "until": point.isoformat(),
+            "fill_count": report.fill_count,
+            "notional": str(report.notional),
+            "fees": str(report.fees),
+            "slippage": str(report.slippage),
+            "by_instrument": {
+                key: str(value) for key, value in report.by_instrument.items()
+            },
+        }
 
     @api.get("/api/v1/orders")
     def orders(limit: int = 100) -> dict:
