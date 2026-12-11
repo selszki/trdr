@@ -11,7 +11,9 @@ or referencing a README is not integration.
 | --- | --- | --- | --- |
 | OpenBB Platform | `trdr.sources.openbb.OpenBBAdapter` | Adapter implemented; SDK not installed; provider smoke not run | Normalize provider rows into observations with lineage and conservative availability. The caller pins the SDK and provider. |
 | SEC submissions / EDGAR | `trdr.sources.edgar` | Implemented (fixtures) | Filing-index observations, form filtering, fair-access limiter. |
-| Congress disclosures | `trdr.sources.congress` | Implemented (normalizer only, no live fetcher) | Disclosure events dated by disclosure availability, with lag recorded. |
+| SEC Form 4 | `trdr.sources.form4` | Implemented (fixtures) | Signed insider-share observations from Form 4 XML, with owner, code, price and filing date. |
+| Congress disclosures | `trdr.sources.congress` | Licensed-API client + CSV/PTR export parser | Disclosure events dated by disclosure availability, with lag recorded. No House/Senate site scraping. |
+| Apify actors | `trdr.sources.apify` | Adapter implemented; token not configured | Run an actor, read its dataset, normalize social mentions or private-company profiles. |
 | Reddit | `trdr.sources.reddit` | Implemented (fixtures) | Mention-count observations; text is data, never a trigger. |
 | FRED / ALFRED | `trdr.sources.fred` + `trdr.ingest` | Implemented (fixtures) | Point-in-time vintage observations. |
 | Structured LLM | `trdr.llm` | Adapter implemented; no provider key or paid call | Strict JSON proposals only; the verification mesh decides. |

@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 
 
 JsonTransport = Callable[[str, dict[str, str], float], dict[str, Any]]
+TextTransport = Callable[[str, dict[str, str], float], str]
 
 
 def next_utc_midnight(date_string: str) -> datetime:
@@ -29,3 +30,9 @@ def get_json(url: str, headers: dict[str, str], timeout: float) -> dict[str, Any
     if not isinstance(payload, dict):
         raise ValueError("Source returned a non-object JSON payload")
     return payload
+
+
+def get_text(url: str, headers: dict[str, str], timeout: float) -> str:
+    request = Request(url, headers=headers)
+    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - callers fix HTTPS hosts.
+        return response.read().decode("utf-8", errors="replace")

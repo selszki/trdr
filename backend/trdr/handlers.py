@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from trdr.clock import Clock
+from trdr.ingest.observations import ingest_normalized_rows
 from trdr.jobs import Job
 from trdr.marketdata import AlpacaDataClient, BarStore, ingest_bars
+from trdr.sources.apify import ingest_apify_mentions
+from trdr.sources.congress import ingest_congress
+from trdr.sources.form4 import normalize_form4
 
 
 def make_market_data_handlers(
@@ -50,6 +54,95 @@ def make_operations_handlers(reconciler: Any) -> dict[str, Any]:
         }
 
     return {"reconcile": reconcile_handler}
+
+
+def make_altdata_handlers(
+    *,
+    store: Any,
+    clock: Clock,
+    form4_source: Any | None = None,
+    congress_source: Any | None = None,
+    apify_client: Any | None = None,
+) -> dict[str, Any]:
+    """Handlers for Form 4, congressional disclosures and Apify actors."""
+
+    handlers: dict[str, Any] = {}
+
+    if form4_source is not None:
+
+        def ingest_form4_handler(job: Job) -> dict[str, int]:
+            payload = job.payload
+            for name in ("url", "instrument_id", "filed_date"):
+                if name not in payload:
+                    raise ValueError(f"ingest-form4 payload missing {name}")
+            filed = date.fromisoformat(str(payload["filed_date"]))
+            xml = form4_source.fetch(str(payload["url"]))
+            source_payload, rows = normalize_form4(
+                xml,
+                instrument_id=str(payload["instrument_id"]),
+                filed_date=filed,
+                source_url=str(payload["url"]),
+                accession=payload.get("accession"),
+            )
+            now = clock.now()
+            inserted = ingest_normalized_rows(
+                store,
+                provider="sec",
+                source_id=f"sec:form4:{payload.get('accession') or payload['url']}",
+                source_url=str(payload["url"]),
+                payload=source_payload,
+                rows=rows,
+                instrument_id=str(payload["instrument_id"]),
+                retrieved_at=now,
+                ingested_at=now,
+            )
+            return {"inserted": inserted}
+
+        handlers["ingest-form4"] = ingest_form4_handler
+
+    if congress_source is not None:
+
+        def ingest_congress_handler(job: Job) -> dict[str, int]:
+            payload = job.payload
+            if "instrument_id" not in payload:
+                raise ValueError("ingest-congress payload missing instrument_id")
+            now = clock.now()
+            inserted = ingest_congress(
+                store,
+                congress_source,
+                instrument_id=str(payload["instrument_id"]),
+                chamber=str(payload.get("chamber", "house")),
+                retrieved_at=now,
+                ingested_at=now,
+            )
+            return {"inserted": inserted}
+
+        handlers["ingest-congress"] = ingest_congress_handler
+
+    if apify_client is not None:
+
+        def ingest_apify_handler(job: Job) -> dict[str, int]:
+            payload = job.payload
+            for name in ("actor_id", "platform", "query", "instrument_id"):
+                if name not in payload:
+                    raise ValueError(f"ingest-apify-mentions payload missing {name}")
+            now = clock.now()
+            inserted = ingest_apify_mentions(
+                store,
+                apify_client,
+                str(payload["actor_id"]),
+                payload.get("input", {}),
+                platform=str(payload["platform"]),
+                query=str(payload["query"]),
+                instrument_id=str(payload["instrument_id"]),
+                retrieved_at=now,
+                ingested_at=now,
+            )
+            return {"inserted": inserted}
+
+        handlers["ingest-apify-mentions"] = ingest_apify_handler
+
+    return handlers
 
 
 def _parse_time(value: Any, name: str) -> datetime:

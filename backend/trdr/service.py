@@ -17,7 +17,15 @@ from trdr.broker.base import BrokerAdapter
 from trdr.broker.paper import PaperBroker
 from trdr.clock import Clock, SystemClock
 from trdr.config import RuntimeConfig, load_config
-from trdr.handlers import make_market_data_handlers, make_operations_handlers
+from trdr.handlers import (
+    make_altdata_handlers,
+    make_market_data_handlers,
+    make_operations_handlers,
+)
+from trdr.sources.apify import ApifyClient
+from trdr.sources.congress import CongressDisclosureSource
+from trdr.sources.form4 import Form4Source
+from trdr.store import ObservationStore
 from trdr.jobs import JobQueue
 from trdr.marketdata import AlpacaDataClient, BarStore
 from trdr.migrations import apply_migrations
@@ -81,6 +89,23 @@ def build_runtime(
     oms = OrderManager(conn, broker, clock)
     reconciler = Reconciler(oms, broker, alerter)
     handlers = make_operations_handlers(reconciler)
+    handlers.update(
+        make_altdata_handlers(
+            store=ObservationStore(conn),
+            clock=clock,
+            form4_source=(
+                Form4Source(user_agent=os.environ["TRDR_SEC_USER_AGENT"])
+                if os.getenv("TRDR_SEC_USER_AGENT")
+                else None
+            ),
+            congress_source=CongressDisclosureSource.from_env(),
+            apify_client=(
+                ApifyClient(os.environ["APIFY_TOKEN"])
+                if os.getenv("APIFY_TOKEN")
+                else None
+            ),
+        )
+    )
     if data_client is not None:
         handlers.update(
             make_market_data_handlers(data_client, BarStore(conn), clock)
