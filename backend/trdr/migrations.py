@@ -291,6 +291,19 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )""",
         ),
     ),
+    (
+        8,
+        (
+            "ALTER TABLE orders ADD COLUMN sleeve TEXT NOT NULL DEFAULT 'unknown'",
+            "ALTER TABLE orders ADD COLUMN horizon TEXT NOT NULL DEFAULT 'position'",
+            "ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_side_check",
+            """ALTER TABLE orders ADD CONSTRAINT orders_side_check
+                CHECK (side IN ('buy', 'sell', 'short', 'cover'))""",
+            "ALTER TABLE fills DROP CONSTRAINT IF EXISTS fills_side_check",
+            """ALTER TABLE fills ADD CONSTRAINT fills_side_check
+                CHECK (side IN ('buy', 'sell', 'short', 'cover'))""",
+        ),
+    ),
 )
 
 

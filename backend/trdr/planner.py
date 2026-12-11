@@ -43,6 +43,8 @@ class EntryPlan:
     estimated_cost: Decimal = Decimal("0")
     mode: str = "paper"
     horizon: str = "position"
+    side: str = "buy"
+    leverage: Decimal = Decimal("1")
     feed: str = "SIP"
     strategy_id: str = "verified-research"
     strategy_version: int = 1
@@ -63,12 +65,20 @@ def plan_entry(
         raise PlanRejected("unknown horizon")
     if plan.mode not in ("paper", "live"):
         raise PlanRejected("mode must be paper or live")
+    if plan.side not in ("buy", "short"):
+        raise PlanRejected("planner supports buy or short entries")
+    if not Decimal("1") <= plan.leverage <= Decimal("4"):
+        raise PlanRejected("leverage must be between 1 and 4")
     if (
         not plan.instrument.active
         or not plan.instrument.liquid
         or plan.instrument.leveraged
     ):
         raise PlanRejected("instrument is not eligible")
+    if plan.side == "short" and (
+        not plan.instrument.shortable or not plan.instrument.marginable
+    ):
+        raise PlanRejected("instrument is not shortable")
 
     quantity = risk_based_quantity(
         equity=plan.equity,
@@ -92,7 +102,8 @@ def plan_entry(
         instrument=plan.instrument,
         sleeve=horizon["sleeve"],
         horizon=plan.horizon,
-        side="buy",
+        side=plan.side,
+        leverage=plan.leverage,
         quantity=quantity,
         reference_price=plan.reference_price,
         estimated_cost=plan.estimated_cost,

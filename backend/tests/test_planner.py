@@ -131,3 +131,26 @@ def test_zero_quantity_is_rejected():
             report_for(proposal_value),
             plan(reference_price=Decimal("1000000")),
         )
+
+
+def test_short_entry_requires_shortable_and_marginable_instrument():
+    proposal_value = proposal()
+    verdict = report_for(proposal_value)
+    with pytest.raises(PlanRejected, match="shortable"):
+        plan_entry(proposal_value, verdict, plan(side="short"))
+
+    instrument = INSTRUMENT.model_copy(update={"shortable": True, "marginable": True})
+    intent = plan_entry(
+        proposal_value, verdict, plan(side="short", instrument=instrument)
+    )
+    assert intent.side == "short"
+    assert intent.leverage == Decimal("1")
+
+
+def test_side_and_leverage_are_validated():
+    proposal_value = proposal()
+    verdict = report_for(proposal_value)
+    with pytest.raises(PlanRejected, match="buy or short"):
+        plan_entry(proposal_value, verdict, plan(side="cover"))
+    with pytest.raises(PlanRejected, match="leverage"):
+        plan_entry(proposal_value, verdict, plan(leverage=Decimal("5")))

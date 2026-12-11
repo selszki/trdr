@@ -117,9 +117,10 @@ class OrderManager:
             """INSERT INTO orders
                (order_id, client_order_id, intent_id, risk_decision_id, instrument_id,
                 symbol, side, quantity, order_type, time_in_force, status,
-                broker_order_id, filled_quantity, average_price, created_at, updated_at)
+                broker_order_id, filled_quantity, average_price, created_at, updated_at,
+                sleeve, horizon)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'market', 'day', 'proposed',
-                       NULL, 0, NULL, %s, %s)""",
+                       NULL, 0, NULL, %s, %s, %s, %s)""",
             (
                 order_id,
                 client_id,
@@ -131,6 +132,8 @@ class OrderManager:
                 intent.quantity,
                 now,
                 now,
+                intent.sleeve,
+                intent.horizon,
             ),
         )
         self._event(order_id, "proposed", now, {"intent_id": intent.intent_id})
