@@ -47,6 +47,7 @@ class EntryPlan:
     side: str = "buy"
     leverage: Decimal = Decimal("1")
     feed: str = "SIP"
+    time_in_force: str = "day"
     strategy_id: str = "verified-research"
     strategy_version: int = 1
     thesis_version: int = 1
@@ -125,6 +126,7 @@ def plan_from_payload(
         side=str(payload.get("side", "buy")),
         leverage=decimal("leverage", Decimal("1")),
         feed=str(payload.get("feed", "SIP")),
+        time_in_force=str(payload.get("time_in_force", "day")),
         strategy_id=str(payload.get("strategy_id", "verified-research")),
         strategy_version=integer("strategy_version", 1),
         thesis_version=integer("thesis_version", 1),

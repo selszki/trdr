@@ -150,6 +150,13 @@ def test_plan_from_payload_parses_jsonish_values():
     assert plan.reference_price == Decimal("100")
     assert plan.as_of == NOW
     assert plan.market_data_at == NOW - timedelta(minutes=15)
+    assert plan.time_in_force == "day"
+    assert (
+        plan_from_payload(
+            payload | {"time_in_force": "gtc"}, instrument=INSTRUMENT
+        ).time_in_force
+        == "gtc"
+    )
 
     with pytest.raises(ValueError, match="missing"):
         plan_from_payload({}, instrument=INSTRUMENT)

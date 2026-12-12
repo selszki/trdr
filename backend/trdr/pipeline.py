@@ -123,6 +123,7 @@ class DecisionPipeline:
             policy=self.policy,
             evidence=evidence,
             equity=portfolio.equity,
+            time_in_force=plan.time_in_force,
         )
         return DecisionOutcome(
             proposal_id=proposal.proposal_id,

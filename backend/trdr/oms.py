@@ -120,9 +120,12 @@ class OrderManager:
         policy: RiskPolicy | None = None,
         evidence: tuple[Evidence, ...] = (),
         equity: Decimal | None = None,
+        time_in_force: str = "day",
     ) -> OrderRecord:
         now = self._now()
         _validate_approval(intent, decision, now)
+        if time_in_force not in ("day", "gtc", "ioc", "fok", "opg", "cls"):
+            raise OmsError("unsupported time_in_force")
         if self.origin == "sandbox" and intent.mode != "sim":
             raise OmsError("sandbox executor requires sim mode")
         if self.origin == "live" and intent.mode == "sim":
@@ -197,6 +200,7 @@ class OrderManager:
                 symbol=intent.instrument.symbol,
                 side=intent.side,
                 quantity=intent.quantity,
+                time_in_force=time_in_force,
             )
             broker_order = self.broker.submit(request)
         except Exception as exc:
