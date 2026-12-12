@@ -2,7 +2,7 @@
 // Decimal money and quantities serialize as strings.
 
 export type Evidence = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly evidence_id: string;
   readonly source_url: string;
   readonly source_hash: string;
@@ -14,7 +14,7 @@ export type Evidence = {
 }
 
 export type Fill = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly fill_id: string;
   readonly intent_id: string;
   readonly instrument_id: string;
@@ -27,7 +27,7 @@ export type Fill = {
 }
 
 export type IdeaCard = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly idea_id: string;
   readonly sleeve: "fundamental" | "tactical" | "protection";
   readonly intent?: TradeIntent | null;
@@ -42,7 +42,7 @@ export type IdeaCard = {
 }
 
 export type Instrument = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly instrument_id: string;
   readonly symbol: string;
   readonly asset_class: "equity" | "etf" | "crypto";
@@ -50,13 +50,16 @@ export type Instrument = {
   readonly active?: boolean;
   readonly liquid?: boolean;
   readonly leveraged?: boolean;
+  readonly shortable?: boolean;
+  readonly marginable?: boolean;
+  readonly borrow_rate?: string | null;
 }
 
 export type OrderEvent = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly event_id: string;
   readonly intent_id: string;
-  readonly event_type: "proposed" | "approved" | "denied" | "filled" | "expired" | "cancelled";
+  readonly event_type: "proposed" | "approved" | "denied" | "submitted" | "acknowledged" | "partially_filled" | "filled" | "cancelled" | "rejected" | "expired" | "unknown";
   readonly occurred_at: string;
   readonly detail: string;
   readonly fill?: Fill | null;
@@ -64,7 +67,7 @@ export type OrderEvent = {
 }
 
 export type PortfolioSnapshot = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly snapshot_id: string;
   readonly as_of: string;
   readonly cash: string;
@@ -77,15 +80,16 @@ export type PortfolioSnapshot = {
 }
 
 export type Position = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly instrument: Instrument;
   readonly quantity: string;
   readonly market_price: string;
   readonly cost_basis: string;
+  readonly side?: "long" | "short";
 }
 
 export type Reconciliation = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly reconciliation_id: string;
   readonly as_of: string;
   readonly snapshot_id: string;
@@ -94,7 +98,7 @@ export type Reconciliation = {
 }
 
 export type RiskDecision = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly decision_id: string;
   readonly intent_id: string;
   readonly approved: boolean;
@@ -107,15 +111,15 @@ export type RiskDecision = {
   readonly estimated_notional: string;
   readonly reservation_digest: string;
   readonly projected_cash?: string | null;
-  readonly mode?: "replay";
+  readonly mode?: "replay" | "paper" | "live" | "sim";
 }
 
 export type RiskPolicy = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly policy_id: string;
   readonly version: number;
   readonly fixture: boolean;
-  readonly mode: "replay" | "paper" | "live";
+  readonly mode: "replay" | "paper" | "live" | "sim";
   readonly allowed_instrument_ids: ReadonlyArray<string>;
   readonly max_order_notional: string;
   readonly max_position_fraction: string;
@@ -134,14 +138,19 @@ export type RiskPolicy = {
   readonly max_data_age_seconds: number;
   readonly max_portfolio_age_seconds: number;
   readonly approval_ttl_seconds: number;
+  readonly allow_short?: boolean;
+  readonly max_gross_leverage?: string;
+  readonly short_margin_fraction?: string;
 }
 
 export type TradeIntent = {
-  readonly schema_version?: 1;
+  readonly schema_version?: 2;
   readonly intent_id: string;
   readonly instrument: Instrument;
   readonly sleeve: "fundamental" | "tactical" | "protection";
-  readonly side: "buy" | "sell";
+  readonly horizon?: "intraday" | "swing" | "position";
+  readonly side: "buy" | "sell" | "short" | "cover";
+  readonly leverage?: string;
   readonly quantity: string;
   readonly reference_price: string;
   readonly estimated_cost?: string;
@@ -159,5 +168,5 @@ export type TradeIntent = {
   readonly thesis_version?: number;
   readonly evidence_ids: ReadonlyArray<string>;
   readonly holding_period_hours: number;
-  readonly mode?: "replay" | "paper" | "live";
+  readonly mode?: "replay" | "paper" | "live" | "sim";
 }

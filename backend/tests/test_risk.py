@@ -80,7 +80,6 @@ def test_approval_is_deterministic_short_lived_and_binds_all_inputs():
     ({'portfolio':{'peak_equity':Decimal('1500')}}, 'drawdown_limit'),
     ({'seen_intent_ids':('i1',)}, 'duplicate_intent'),
     ({'policy':{'max_total_exposure_fraction':Decimal('0.01')}}, 'total_exposure_limit'),
-    ({'policy':{'market_open_utc_minute':1020}}, 'market_closed'),
     ({'intent':{'daily_volume':Decimal('1')}}, 'liquidity_limit'),
     ({'intent':{'spread_bps':Decimal('21')}}, 'spread_limit'),
     ({'intent':{'market_data_available_at':NOW+timedelta(seconds=1)}}, 'market_data_future'),
@@ -193,6 +192,23 @@ def test_reserved_and_candidate_costs_cannot_cross_hard_loss_limits():
     assert 'drawdown_limit' in decision.reasons
 
 
+def test_paper_mode_approval_is_recorded_and_consumable():
+    risk = import_module('trdr.risk')
+    i, p, c, e = inputs()
+    i = i.model_copy(update={'mode': 'paper'})
+    c = c.model_copy(update={'mode': 'paper', 'fixture': False})
+    decision = risk.evaluate_risk(i, p, c, NOW, evidence=(e,))
+    assert decision.approved, decision.reasons
+    assert decision.mode == 'paper'
+    assert risk.approval_matches(decision, i, p, c, NOW)
+
+
+def test_paper_mode_requires_matching_intent_and_policy_modes():
+    decision = evaluate(intent={'mode': 'paper'})
+    assert not decision.approved
+    assert 'mode_disabled' in decision.reasons
+
+
 def test_naive_approval_consumption_time_fails_closed():
     risk=import_module('trdr.risk')
     i,p,c,e=inputs()
@@ -210,3 +226,81 @@ def test_execution_slippage_mark_loss_counts_against_limits_without_double_cash_
     decision=evaluate(pending=(pending,))
     assert 'drawdown_limit' in decision.reasons
     assert decision.projected_cash == Decimal('898')
+
+
+def test_shorting_requires_policy_and_instrument_flags():
+    i, _, _, _ = inputs()
+    assert 'short_not_allowed' in evaluate(intent={'side': 'short'}).reasons
+
+    decision = evaluate(intent={'side': 'short'}, policy={'allow_short': True})
+    assert 'instrument_not_shortable' in decision.reasons
+
+    shortable = i.instrument.model_copy(update={'shortable': True})
+    decision = evaluate(
+        intent={'side': 'short', 'instrument': shortable},
+        policy={'allow_short': True},
+    )
+    assert 'instrument_not_marginable' in decision.reasons
+
+    marginable = shortable.model_copy(update={'marginable': True})
+    decision = evaluate(
+        intent={'side': 'short', 'instrument': marginable},
+        policy={'allow_short': True},
+    )
+    assert decision.approved, decision.reasons
+
+
+def test_leverage_limit_denies():
+    decision = evaluate(intent={'leverage': Decimal('3')})
+    assert 'leverage_limit' in decision.reasons
+
+
+def test_covering_requires_a_short_position():
+    i, _, c, _ = inputs()
+    instrument = i.instrument.model_copy(update={'shortable': True, 'marginable': True})
+    short = Position(instrument=instrument, quantity='1', market_price='10', cost_basis='10', side='short')
+    decision = evaluate(
+        intent={'side': 'cover', 'instrument': instrument},
+        portfolio={'cash': Decimal('990'), 'positions': (short,)},
+        policy={'allow_short': True},
+    )
+    assert 'insufficient_position' in decision.reasons
+
+
+def test_short_margin_fraction_is_validated_when_shorts_are_allowed():
+    decision = evaluate(policy={'allow_short': True, 'short_margin_fraction': Decimal('0')})
+    assert not decision.approved
+    assert 'policy_invalid' in decision.reasons
+
+
+def _shift_inputs_to(at):
+    i, p, c, e = inputs()
+    shift = at - NOW
+    times = ('created_at', 'expires_at', 'signal_at', 'market_data_at', 'market_data_available_at')
+    intent = i.model_copy(update={name: getattr(i, name) + shift for name in times})
+    portfolio = p.model_copy(update={'as_of': p.as_of + shift})
+    return intent, portfolio, c, e
+
+
+def test_equity_sessions_use_the_exchange_calendar_not_fixture_windows():
+    risk = import_module('trdr.risk')
+    # 2025-01-04 is a Saturday; the policy's Mon-Fri 13:00-21:00 window would
+    # have allowed it, but the exchange calendar must not.
+    saturday = datetime(2025, 1, 4, 16, tzinfo=timezone.utc)
+    intent, portfolio, policy, evidence = _shift_inputs_to(saturday)
+    decision = risk.evaluate_risk(intent, portfolio, policy, saturday, evidence=(evidence,))
+    assert 'market_closed' in decision.reasons
+
+    crypto = intent.model_copy(update={'instrument': intent.instrument.model_copy(update={
+        'instrument_id': 'BTC', 'symbol': 'BTC', 'asset_class': 'crypto', 'sector': 'crypto'})})
+    crypto_policy = policy.model_copy(update={'allowed_instrument_ids': ('BTC',)})
+    decision = risk.evaluate_risk(crypto, portfolio, crypto_policy, saturday, evidence=(evidence,))
+    assert 'market_closed' not in decision.reasons
+
+
+def test_equity_market_closed_on_an_exchange_holiday():
+    risk = import_module('trdr.risk')
+    new_years_day = datetime(2025, 1, 1, 16, tzinfo=timezone.utc)
+    intent, portfolio, policy, evidence = _shift_inputs_to(new_years_day)
+    decision = risk.evaluate_risk(intent, portfolio, policy, new_years_day, evidence=(evidence,))
+    assert 'market_closed' in decision.reasons

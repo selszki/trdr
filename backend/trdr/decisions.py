@@ -33,7 +33,7 @@ Hash = Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]
 
 class DecisionContract(BaseModel):
     model_config = ConfigDict(frozen=True, extra='forbid', strict=True)
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
 
 
 class Instrument(DecisionContract):
@@ -44,6 +44,9 @@ class Instrument(DecisionContract):
     active: bool = True
     liquid: bool = True
     leveraged: bool = False
+    shortable: bool = False
+    marginable: bool = False
+    borrow_rate: Amount | None = None
 
 
 class Evidence(DecisionContract):
@@ -67,7 +70,9 @@ class TradeIntent(DecisionContract):
     intent_id: Identifier
     instrument: Instrument
     sleeve: Literal['fundamental', 'tactical', 'protection']
-    side: Literal['buy', 'sell']
+    horizon: Literal['intraday', 'swing', 'position'] = 'position'
+    side: Literal['buy', 'sell', 'short', 'cover']
+    leverage: Annotated[Decimal, BeforeValidator(exact_decimal), Field(ge=1, le=4)] = Decimal('1')
     quantity: PositiveAmount
     reference_price: PositiveAmount
     estimated_cost: Amount = Decimal('0')
@@ -85,7 +90,7 @@ class TradeIntent(DecisionContract):
     thesis_version: Annotated[int, Field(ge=1)] = 1
     evidence_ids: tuple[Identifier, ...]
     holding_period_hours: Annotated[int, Field(ge=1)]
-    mode: Literal['replay', 'paper', 'live'] = 'replay'
+    mode: Literal['replay', 'paper', 'live', 'sim'] = 'replay'
 
     @model_validator(mode='after')
     def valid_times(self) -> Self:
@@ -111,10 +116,15 @@ class Position(DecisionContract):
     quantity: Amount
     market_price: PositiveAmount
     cost_basis: Amount
+    side: Literal['long', 'short'] = 'long'
+
+    @property
+    def signed_quantity(self) -> Decimal:
+        return -self.quantity if self.side == 'short' else self.quantity
 
     @property
     def market_value(self) -> Decimal:
-        return self.quantity * self.market_price
+        return self.signed_quantity * self.market_price
 
 
 class PortfolioSnapshot(DecisionContract):
@@ -144,7 +154,7 @@ class RiskPolicy(DecisionContract):
     policy_id: Identifier
     version: Annotated[int, Field(ge=1)]
     fixture: bool
-    mode: Literal['replay', 'paper', 'live']
+    mode: Literal['replay', 'paper', 'live', 'sim']
     allowed_instrument_ids: tuple[Identifier, ...]
     max_order_notional: PositiveAmount
     max_position_fraction: Fraction
@@ -163,6 +173,9 @@ class RiskPolicy(DecisionContract):
     max_data_age_seconds: Annotated[int, Field(ge=1)]
     max_portfolio_age_seconds: Annotated[int, Field(ge=1)]
     approval_ttl_seconds: Annotated[int, Field(ge=1, le=300)]
+    allow_short: bool = False
+    max_gross_leverage: Annotated[Decimal, BeforeValidator(exact_decimal), Field(ge=1, le=4)] = Decimal('2')
+    short_margin_fraction: Fraction = Decimal('0.5')
 
     @model_validator(mode='after')
     def complete_universe(self) -> Self:
@@ -172,6 +185,8 @@ class RiskPolicy(DecisionContract):
             raise ValueError('market window must open before close')
         if not self.market_weekdays or len(set(self.market_weekdays)) != len(self.market_weekdays):
             raise ValueError('explicit unique market weekdays required')
+        if self.allow_short and self.short_margin_fraction <= 0:
+            raise ValueError('short margin fraction must be positive when shorts are allowed')
         return self
 
 
@@ -188,7 +203,7 @@ class RiskDecision(DecisionContract):
     estimated_notional: Amount
     reservation_digest: Hash
     projected_cash: Amount | None = None
-    mode: Literal['replay'] = 'replay'
+    mode: Literal['replay', 'paper', 'live', 'sim'] = 'replay'
 
 
 class IdeaCard(DecisionContract):
@@ -228,7 +243,7 @@ class Fill(DecisionContract):
 class OrderEvent(DecisionContract):
     event_id: Identifier
     intent_id: Identifier
-    event_type: Literal['proposed', 'approved', 'denied', 'filled', 'expired', 'cancelled']
+    event_type: Literal['proposed', 'approved', 'denied', 'submitted', 'acknowledged', 'partially_filled', 'filled', 'cancelled', 'rejected', 'expired', 'unknown']
     occurred_at: AwareDatetime
     detail: Identifier
     fill: Fill | None = None

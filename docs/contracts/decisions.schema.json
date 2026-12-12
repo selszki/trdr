@@ -38,8 +38,8 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
@@ -109,8 +109,8 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
@@ -213,8 +213,8 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
@@ -263,6 +263,20 @@
           "title": "Asset Class",
           "type": "string"
         },
+        "borrow_rate": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Borrow Rate"
+        },
         "instrument_id": {
           "minLength": 1,
           "title": "Instrument Id",
@@ -278,9 +292,14 @@
           "title": "Liquid",
           "type": "boolean"
         },
+        "marginable": {
+          "default": false,
+          "title": "Marginable",
+          "type": "boolean"
+        },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
@@ -289,6 +308,11 @@
           "minLength": 1,
           "title": "Sector",
           "type": "string"
+        },
+        "shortable": {
+          "default": false,
+          "title": "Shortable",
+          "type": "boolean"
         },
         "symbol": {
           "minLength": 1,
@@ -322,9 +346,14 @@
             "proposed",
             "approved",
             "denied",
+            "submitted",
+            "acknowledged",
+            "partially_filled",
             "filled",
+            "cancelled",
+            "rejected",
             "expired",
-            "cancelled"
+            "unknown"
           ],
           "title": "Event Type",
           "type": "string"
@@ -364,8 +393,8 @@
           "title": "Risk Decision Id"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         }
@@ -433,8 +462,8 @@
           "type": "boolean"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
@@ -480,10 +509,19 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
+        },
+        "side": {
+          "default": "long",
+          "enum": [
+            "long",
+            "short"
+          ],
+          "title": "Side",
+          "type": "string"
         }
       },
       "required": [
@@ -521,8 +559,8 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
@@ -576,8 +614,13 @@
           "type": "string"
         },
         "mode": {
-          "const": "replay",
           "default": "replay",
+          "enum": [
+            "replay",
+            "paper",
+            "live",
+            "sim"
+          ],
           "title": "Mode",
           "type": "string"
         },
@@ -626,8 +669,8 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
@@ -656,6 +699,11 @@
     "RiskPolicy": {
       "additionalProperties": false,
       "properties": {
+        "allow_short": {
+          "default": false,
+          "title": "Allow Short",
+          "type": "boolean"
+        },
         "allowed_instrument_ids": {
           "items": {
             "minLength": 1,
@@ -721,6 +769,14 @@
           "title": "Max Drawdown Fraction",
           "type": "string"
         },
+        "max_gross_leverage": {
+          "default": "2",
+          "ge": 1,
+          "le": 4,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Max Gross Leverage",
+          "type": "string"
+        },
         "max_order_notional": {
           "gt": 0,
           "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -781,7 +837,8 @@
           "enum": [
             "replay",
             "paper",
-            "live"
+            "live",
+            "sim"
           ],
           "title": "Mode",
           "type": "string"
@@ -792,10 +849,18 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
+        },
+        "short_margin_fraction": {
+          "default": "0.5",
+          "ge": 0,
+          "le": 1,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Short Margin Fraction",
+          "type": "string"
         },
         "version": {
           "minimum": 1,
@@ -881,12 +946,30 @@
           "title": "Holding Period Hours",
           "type": "integer"
         },
+        "horizon": {
+          "default": "position",
+          "enum": [
+            "intraday",
+            "swing",
+            "position"
+          ],
+          "title": "Horizon",
+          "type": "string"
+        },
         "instrument": {
           "$ref": "#/$defs/Instrument"
         },
         "intent_id": {
           "minLength": 1,
           "title": "Intent Id",
+          "type": "string"
+        },
+        "leverage": {
+          "default": "1",
+          "ge": 1,
+          "le": 4,
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Leverage",
           "type": "string"
         },
         "market_data_at": {
@@ -904,7 +987,8 @@
           "enum": [
             "replay",
             "paper",
-            "live"
+            "live",
+            "sim"
           ],
           "title": "Mode",
           "type": "string"
@@ -922,15 +1006,17 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "title": "Schema Version",
           "type": "integer"
         },
         "side": {
           "enum": [
             "buy",
-            "sell"
+            "sell",
+            "short",
+            "cover"
           ],
           "title": "Side",
           "type": "string"

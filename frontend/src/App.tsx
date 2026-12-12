@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { DecisionWorkspace, WatchlistWorkspace } from './DecisionWorkspace'
+import { OperationsWorkspace } from './OperationsWorkspace'
 
 type Observation = {
   metric: string
@@ -201,7 +202,7 @@ function EvidencePanel({
 }
 
 export default function App() {
-  const [workspace, setWorkspace] = useState<'research' | 'decisions' | 'watchlist'>('research')
+  const [workspace, setWorkspace] = useState<'research' | 'decisions' | 'watchlist' | 'operations'>('research')
   const [selectedUtc, setSelectedUtc] = useState(initialUtc)
   const [requestedAsOf, setRequestedAsOf] = useState(() => initialUtc() + ':00Z')
   const [retryCount, setRetryCount] = useState(0)
@@ -246,7 +247,7 @@ export default function App() {
       </div>
       <div className="masthead-right">
         <span className="status-lamp" aria-hidden="true" />
-        <span>{workspace === 'research' ? 'Research active' : workspace === 'decisions' ? 'Replay active' : 'Watch only'}</span>
+        <span>{workspace === 'research' ? 'Research active' : workspace === 'decisions' ? 'Replay active' : workspace === 'operations' ? 'Operations' : 'Watch only'}</span>
         <span className="header-divider" />
         <span className="offline-status">Execution offline</span>
       </div>
@@ -254,13 +255,14 @@ export default function App() {
 
     <main className="page">
       <nav className="workspace-nav" aria-label="Workspace">
-        {(['research', 'decisions', 'watchlist'] as const).map(option => <button type="button" key={option}
+        {(['research', 'decisions', 'watchlist', 'operations'] as const).map(option => <button type="button" key={option}
           aria-current={workspace === option ? 'page' : undefined} onClick={() => setWorkspace(option)}>
-          {option === 'research' ? 'Research' : option === 'decisions' ? 'Decisions' : 'Watchlist'}
+          {option === 'research' ? 'Research' : option === 'decisions' ? 'Decisions' : option === 'operations' ? 'Operations' : 'Watchlist'}
         </button>)}
       </nav>
       {workspace === 'decisions' && <DecisionWorkspace />}
       {workspace === 'watchlist' && <WatchlistWorkspace />}
+      {workspace === 'operations' && <OperationsWorkspace />}
       <div hidden={workspace !== 'research'}>
       <div className="intro">
         <div className="intro-copy-block">

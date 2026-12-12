@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from trdr.sources._common import JsonTransport, get_json, next_utc_midnight, payload_hash
+from trdr.sources.rate_limit import RateLimiter
 
 
 def companyfacts_url(cik: int | str) -> str:
@@ -95,7 +96,12 @@ class SecCompanyFactsSource:
     """Optional HTTP source; callers choose rate limiting and retry policy."""
 
     def __init__(
-        self, *, user_agent: str, transport: JsonTransport = get_json, timeout: float = 15.0
+        self,
+        *,
+        user_agent: str,
+        transport: JsonTransport = get_json,
+        timeout: float = 15.0,
+        rate_limiter: RateLimiter | None = None,
     ) -> None:
         if not user_agent or not user_agent.strip():
             raise ValueError("user_agent must identify the application and contact")
@@ -104,9 +110,12 @@ class SecCompanyFactsSource:
         self.user_agent = user_agent
         self.transport = transport
         self.timeout = timeout
+        # SEC fair access is <= 10 requests/second; leave headroom.
+        self.rate_limiter = rate_limiter or RateLimiter(9.0)
 
     def fetch(self, cik: int | str) -> dict[str, Any]:
         url = companyfacts_url(cik)
+        self.rate_limiter.acquire()
         try:
             return self.transport(url, {"User-Agent": self.user_agent, "Accept": "application/json"}, self.timeout)
         except Exception:

@@ -16,14 +16,14 @@ def test_decision_contracts_are_immutable_exact_and_versioned():
     p = d.Position(instrument=instrument, quantity='2.5', market_price='10.10', cost_basis='20')
     assert p.market_value == Decimal('25.250')
     assert p.model_dump(mode='json')['quantity'] == '2.5'
-    assert p.schema_version == 1
+    assert p.schema_version == 2
     with pytest.raises(ValidationError):
         p.quantity = Decimal('3')
     for invalid in [float('nan'), 2.5, 'NaN', '-1']:
         with pytest.raises(ValidationError):
             d.Position(instrument=instrument, quantity=invalid, market_price='10', cost_basis='20')
     with pytest.raises(ValidationError):
-        d.Instrument(**instrument_data(), schema_version=2)
+        d.Instrument(**instrument_data(), schema_version=3)
 
 
 def test_evidence_requires_hash_provenance_and_monotone_aware_times():
@@ -98,3 +98,20 @@ def test_action_card_sleeve_must_match_intent():
     with pytest.raises(ValidationError):
         d.IdeaCard(idea_id='bad-sleeve',sleeve='tactical',intent=intent,thesis='Fixture',opposing_case='Fixture',
                    invalidation='Fixture',alternatives=('Hold',),evidence=(),residual_risk='Fixture')
+
+
+def test_short_position_has_signed_market_value_and_reduces_equity():
+    d = import_module('trdr.decisions')
+    now = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    instrument = d.Instrument(**instrument_data(), shortable=True, marginable=True)
+    short = d.Position(
+        instrument=instrument, quantity='2', market_price='10', cost_basis='20',
+        side='short',
+    )
+    assert short.signed_quantity == Decimal('-2')
+    assert short.market_value == Decimal('-20')
+    portfolio = d.PortfolioSnapshot(
+        snapshot_id='s1', as_of=now, cash='100', positions=(short,),
+        day_start_equity='100', peak_equity='100',
+    )
+    assert portfolio.equity == Decimal('80')

@@ -12,6 +12,7 @@ from uuid import NAMESPACE_URL, uuid5
 from pydantic import ValidationError
 
 from trdr.decisions import Evidence, PortfolioSnapshot, RiskDecision, RiskPolicy, TradeIntent, digest
+from trdr.market_calendar import US_EQUITIES
 
 ZERO = Decimal('0')
 
@@ -36,15 +37,17 @@ def _reservation_digest(pending):
     return sha256(payload.encode()).hexdigest()
 
 
-def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_intent_ids=()) -> RiskDecision:
+def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_intent_ids=(), calendar=None) -> RiskDecision:
     """Evaluate independent hard gates against a single shared portfolio.
 
     Pending buys reserve gross cash and exposure. Pending sells reserve owned
     quantities, but never supply spendable cash or optimistic exposure relief.
-    Time windows are explicit UTC fixture windows, not exchange-calendar claims.
+    Listed-equity sessions come from the exchange calendar; the policy's UTC
+    window fields remain in the contract but do not gate equities.
     """
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError('risk evaluation requires an aware timestamp')
+    calendar = calendar or US_EQUITIES
     pending = tuple(pending)
     reasons = []
 
@@ -64,11 +67,15 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             until = min(until, expiry)
         bindings = (_safe_digest(intent), _safe_digest(portfolio), _safe_digest(policy) if policy is not None else None, _reservation_digest(pending))
         identity = json.dumps([*bindings, now.isoformat(), reasons], separators=(',', ':'))
+        mode = getattr(intent, 'mode', 'replay')
+        if mode not in ('replay', 'paper', 'live', 'sim'):
+            mode = 'replay'
         return RiskDecision(decision_id=str(uuid5(NAMESPACE_URL, identity)), intent_id=getattr(intent,'intent_id','invalid'),
                             approved=not reasons, reasons=tuple(reasons), evaluated_at=now, valid_until=until,
                             intent_digest=bindings[0], portfolio_digest=bindings[1], policy_digest=bindings[2],
                             reservation_digest=bindings[3], estimated_notional=notional,
-                            projected_cash=projected_cash if projected_cash is not None and projected_cash >= ZERO else None)
+                            projected_cash=projected_cash if projected_cash is not None and projected_cash >= ZERO else None,
+                            mode=mode)
 
     # Diagnose only valid aware fields before whole-contract validation.
     def aware(value):
@@ -96,9 +103,9 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
         deny('policy_invalid')
         return result()
 
-    if intent.mode != 'replay' or policy.mode != 'replay':
+    if intent.mode != policy.mode:
         deny('mode_disabled')
-    if not policy.fixture:
+    elif policy.mode == 'replay' and not policy.fixture:
         deny('fixture_policy_required')
     if portfolio.paused:
         deny('portfolio_paused')
@@ -114,6 +121,14 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
         deny('instrument_not_allowed')
     if not intent.instrument.active or not intent.instrument.liquid or intent.instrument.leveraged:
         deny('instrument_ineligible')
+    if intent.side in ('short', 'cover') and not policy.allow_short:
+        deny('short_not_allowed')
+    if intent.side == 'short' and not intent.instrument.shortable:
+        deny('instrument_not_shortable')
+    if intent.side == 'short' and not intent.instrument.marginable:
+        deny('instrument_not_marginable')
+    if intent.leverage > policy.max_gross_leverage:
+        deny('leverage_limit')
     if intent.instrument.sector == 'unknown' and intent.instrument.asset_class != 'crypto':
         deny('instrument_identity_unknown')
     if intent.market_data_at > now or intent.market_data_available_at > now:
@@ -125,8 +140,7 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             deny('sip_feed_required')
         if (now-intent.market_data_at).total_seconds() < 900:
             deny('sip_delay_required')
-        minute = now.astimezone(timezone.utc).hour*60 + now.astimezone(timezone.utc).minute
-        if now.astimezone(timezone.utc).weekday() not in policy.market_weekdays or not policy.market_open_utc_minute <= minute < policy.market_close_utc_minute:
+        if not calendar.is_open(now):
             deny('market_closed')
     if intent.spread_bps > policy.max_spread_bps:
         deny('spread_limit')
@@ -156,12 +170,16 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
 
     identities = {}
     exposures = {}
-    owned = {}
+    long_qty = {}
+    short_qty = {}
     for position in portfolio.positions:
         key = position.instrument.instrument_id
         identities[key] = position.instrument
-        exposures[key] = position.market_value
-        owned[key] = position.quantity
+        exposures[key] = abs(position.market_value)
+        if position.side == 'short':
+            short_qty[key] = short_qty.get(key, ZERO) + position.quantity
+        else:
+            long_qty[key] = long_qty.get(key, ZERO) + position.quantity
         if position.instrument.sector == 'unknown' and position.instrument.asset_class != 'crypto':
             deny('portfolio_identity_unknown')
     if intent.instrument.instrument_id in identities and identities[intent.instrument.instrument_id] != intent.instrument:
@@ -171,6 +189,7 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
     reserved_cost = ZERO
     reserved_valuation_loss = ZERO
     reserved_sell = {}
+    reserved_cover = {}
     valid_pending = []
     for raw in pending:
         try:
@@ -179,9 +198,15 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             deny('pending_invalid')
             continue
         key = item.instrument.instrument_id
-        if (item.mode != 'replay' or item.expires_at <= now or item.created_at > now
+        if (item.mode != policy.mode or item.expires_at <= now or item.created_at > now
                 or key not in policy.allowed_instrument_ids or not item.instrument.active
                 or not item.instrument.liquid or item.instrument.leveraged):
+            deny('pending_invalid')
+        if item.side in ('short', 'cover') and not policy.allow_short:
+            deny('pending_invalid')
+        if item.side == 'short' and (not item.instrument.shortable or not item.instrument.marginable):
+            deny('pending_invalid')
+        if item.leverage > policy.max_gross_leverage:
             deny('pending_invalid')
         if key in identities and identities[key] != item.instrument:
             deny('portfolio_identity_conflict')
@@ -191,12 +216,22 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
         reserved_valuation_loss += item.expected_valuation_loss
         if item.side == 'buy':
             reserved_cash += item.notional + item.estimated_cost
-            exposures[key] = exposures.get(key,ZERO) + item.notional
+            exposures[key] = exposures.get(key, ZERO) + item.notional
+        elif item.side == 'short':
+            reserved_cash += item.notional * policy.short_margin_fraction + item.estimated_cost
+            exposures[key] = exposures.get(key, ZERO) + item.notional
+        elif item.side == 'sell':
+            reserved_sell[key] = reserved_sell.get(key, ZERO) + item.quantity
+            exposures[key] = max(ZERO, exposures.get(key, ZERO) - item.notional)
         else:
-            reserved_sell[key] = reserved_sell.get(key,ZERO) + item.quantity
+            reserved_cover[key] = reserved_cover.get(key, ZERO) + item.quantity
+            reserved_cash += item.notional + item.estimated_cost
+            exposures[key] = max(ZERO, exposures.get(key, ZERO) - item.notional)
     if len({item.intent_id for item in valid_pending}) != len(valid_pending):
         deny('pending_duplicate')
-    if any(quantity > owned.get(key,ZERO) for key,quantity in reserved_sell.items()):
+    if any(quantity > long_qty.get(key, ZERO) for key, quantity in reserved_sell.items()):
+        deny('pending_position_invalid')
+    if any(quantity > short_qty.get(key, ZERO) for key, quantity in reserved_cover.items()):
         deny('pending_position_invalid')
     if any(t > now for t in portfolio.order_times):
         deny('portfolio_future')
@@ -210,14 +245,20 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
     projected_cash = portfolio.cash - reserved_cash
     if intent.side == 'buy':
         projected_cash -= intent.notional + intent.estimated_cost
-        exposures[key] = exposures.get(key,ZERO) + intent.notional
-    else:
-        if intent.quantity + reserved_sell.get(key,ZERO) > owned.get(key,ZERO):
+        exposures[key] = exposures.get(key, ZERO) + intent.notional
+    elif intent.side == 'short':
+        projected_cash -= intent.notional * policy.short_margin_fraction + intent.estimated_cost
+        exposures[key] = exposures.get(key, ZERO) + intent.notional
+    elif intent.side == 'sell':
+        if intent.quantity + reserved_sell.get(key, ZERO) > long_qty.get(key, ZERO):
             deny('insufficient_position')
         projected_cash += intent.notional - intent.estimated_cost
-        existing = next((p for p in portfolio.positions if p.instrument.instrument_id == key),None)
-        reduction = intent.quantity * existing.market_price if existing is not None else ZERO
-        exposures[key] = max(ZERO, exposures.get(key,ZERO)-reduction)
+        exposures[key] = max(ZERO, exposures.get(key, ZERO) - intent.notional)
+    else:
+        if intent.quantity + reserved_cover.get(key, ZERO) > short_qty.get(key, ZERO):
+            deny('insufficient_position')
+        projected_cash -= intent.notional + intent.estimated_cost
+        exposures[key] = max(ZERO, exposures.get(key, ZERO) - intent.notional)
     equity = portfolio.equity
     projected_equity = equity - reserved_cost - intent.estimated_cost - reserved_valuation_loss - intent.expected_valuation_loss
     if equity <= ZERO or projected_equity <= ZERO:
@@ -244,6 +285,8 @@ def evaluate_risk(intent, portfolio, policy, now, evidence=(), pending=(), seen_
             deny('sector_exposure_limit')
         if sum(exposures.values(),ZERO) / projected_equity > policy.max_total_exposure_fraction:
             deny('total_exposure_limit')
+        if sum(exposures.values(), ZERO) > projected_equity * policy.max_gross_leverage:
+            deny('gross_leverage_limit')
     if projected_cash < ZERO:
         deny('insufficient_cash')
     return result(policy.approval_ttl_seconds if not reasons else 0, projected_cash)
@@ -257,7 +300,8 @@ def approval_matches(decision, intent, portfolio, policy, now, pending=()) -> bo
         portfolio = _validated(PortfolioSnapshot,portfolio)
         policy = _validated(RiskPolicy,policy)
         return (decision.approved and not decision.reasons
-                and intent.mode == policy.mode == 'replay' and policy.fixture
+                and intent.mode == policy.mode == decision.mode
+                and (policy.mode != 'replay' or policy.fixture)
                 and decision.evaluated_at <= now < decision.valid_until
                 and now < intent.expires_at
                 and decision.intent_id == intent.intent_id
